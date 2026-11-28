@@ -7,7 +7,8 @@
 //   { action:"profile", display_name, goal_date, goal_bodyweight, start_bodyweight, target_calories, target_protein, target_carbs, target_fat } -> { ok }
 //   { action:"swap",   session_id, planned_exercise_id, replacement_name|null }  -> { suggestion }
 //   { action:"nutrition", date, calories, protein, carbs, fat }                  -> { nutrition }
-import { json, db, requireUser, ensureSeeded, suggest, historyByExercise, readiness, sessionStats, buildSlotSuggestion, substitutionOptions, normalizeName, replacementKind, cleanMacro, migrationError, saveSetRow } from "../lib/train.js";
+import { json, db, requireUser, ensureSeeded, suggest, historyByExercise, readiness, sessionStats, buildSlotSuggestion, substitutionOptions, normalizeName, replacementKind, cleanMacro, migrationError, saveSetRow, editSetPatch, setGroupQuery, renumberPlan, publicSet, chicagoDate } from "../lib/train.js";
+import { benchUnlockFromSet, cleanCardio, splitByKey, workoutDayFor, matchSplit, v3MigrationMessage, adaptSplit, playbookSwap, namesForSplit } from "../lib/train-v3.js";
 import { PERSONA, VOICE } from "../lib/coach-kb.js";
 
 export default async function handler(req, res) {
@@ -17,6 +18,12 @@ export default async function handler(req, res) {
     await ensureSeeded(user.id);
     const b = req.body || {};
     const uid = user.id;
+
+    if (b.action === "start" && (b.split || b.sport)) return await startV3(res, uid, b);
+
+    if (b.action === "phase") return await savePhase(res, uid, b);
+    if (b.action === "goal703") return await saveGoal703(res, uid, b);
+    if (b.action === "cardio") return await saveCardio(res, uid, b);
 
     if (b.action === "start") {
       const patch = { bodyweight: num(b.bodyweight), sleep: num(b.sleep), energy: num(b.energy), soreness: num(b.soreness), deload: !!b.deload };
@@ -38,8 +45,58 @@ export default async function handler(req, res) {
       };
       // sets_unique_v2 rejects a second insert for the same slot. Update in place,
       // and if a concurrent Complete set already inserted, patch that row.
-      await saveSetRow(db, row);
-      return json(res, 200, { ok: true });
+      const saved = await saveSetRow(db, row);
+      const bench_unlocked = await benchJustUnlocked(uid, { ...row, ...(saved || {}) });
+      return json(res, 200, { ok: true, id: saved?.id || null, logged_at: saved?.logged_at || row.logged_at, set_number: saved?.set_number || row.set_number, bench_unlocked });
+    }
+
+    if (b.action === "edit-set") {
+      const id = Number(b.id);
+      if (!Number.isInteger(id) || id <= 0) return json(res, 400, { error: "Missing set." });
+      const target = (await db(`sets?id=eq.${id}&user_id=eq.${uid}&select=*`))[0];
+      if (!target) return json(res, 404, { error: "That set is not on your log." });
+      const sess = (await db(`sessions?id=eq.${target.session_id}&user_id=eq.${uid}&select=id,finished`))[0];
+      if (!sess) return json(res, 403, { error: "Not your session." });
+      if (sess.finished) return json(res, 400, { error: "This session is already finished." });
+      const edited = editSetPatch(b);
+      if (edited.error) return json(res, 400, { error: edited.error });
+      if (!Object.keys(edited.patch).length) return json(res, 400, { error: "Nothing to change." });
+      const reps = edited.patch.reps !== undefined ? edited.patch.reps : target.reps;
+      const seconds = edited.patch.seconds !== undefined ? edited.patch.seconds : target.seconds;
+      if (reps == null && seconds == null) return json(res, 400, { error: "Add reps first." });
+      const saved = await db(`sets?id=eq.${id}&user_id=eq.${uid}`, { method: "PATCH", body: edited.patch, prefer: "return=representation" });
+      const row = saved?.[0];
+      if (!row) return json(res, 404, { error: "That set is not on your log." });
+      const bench_unlocked = await benchJustUnlocked(uid, row);
+      return json(res, 200, { ok: true, set: publicSet(row), bench_unlocked });
+    }
+
+    if (b.action === "delete-set") {
+      const id = Number(b.id);
+      if (!Number.isInteger(id) || id <= 0) return json(res, 400, { error: "Missing set." });
+      const target = (await db(`sets?id=eq.${id}&user_id=eq.${uid}&select=*`))[0];
+      if (!target) return json(res, 404, { error: "That set is not on your log." });
+      const sess = (await db(`sessions?id=eq.${target.session_id}&user_id=eq.${uid}&select=id,finished`))[0];
+      if (!sess) return json(res, 403, { error: "Not your session." });
+      if (sess.finished) return json(res, 400, { error: "This session is already finished." });
+      const group = await db(setGroupQuery({ ...target, user_id: uid })) || [];
+      await db(`sets?id=eq.${id}&user_id=eq.${uid}`, { method: "DELETE", prefer: "return=minimal" });
+      const plan = renumberPlan(group.filter((row) => row.id !== id));
+      for (const step of plan.park) {
+        await db(`sets?id=eq.${step.id}&user_id=eq.${uid}`, { method: "PATCH", body: { set_number: step.set_number }, prefer: "return=minimal" });
+      }
+      for (const step of plan.write) {
+        await db(`sets?id=eq.${step.id}&user_id=eq.${uid}`, { method: "PATCH", body: { set_number: step.set_number }, prefer: "return=minimal" });
+      }
+      return json(res, 200, {
+        ok: true,
+        deleted_id: id,
+        exercise_id: target.exercise_id,
+        session_id: target.session_id,
+        side: target.side || null,
+        set_kind: target.set_kind || "work",
+        sets: plan.sets.map(publicSet),
+      });
     }
 
     if (b.action === "prehab") {
@@ -58,7 +115,11 @@ export default async function handler(req, res) {
       if (!sess) return json(res, 403, { error: "Not your session." });
       await db(`sessions?id=eq.${sid}`, { method: "PATCH", body: { finished: true }, prefer: "return=minimal" });
       const all = await db(`exercises?user_id=eq.${uid}&select=*&order=workout_day,sort_order`);
-      const exercises = all.filter((e) => e.workout_day === sess.workout_day && !e.is_library);
+      const split = sess.split_key ? splitByKey(sess.split_key) : null;
+      const wanted = split ? new Set(split.exercises.map((ex) => normalizeName(ex.name))) : null;
+      const exercises = wanted
+        ? matchSplit(all, split).map((slot) => slot.exercise).filter(Boolean)
+        : all.filter((e) => e.workout_day === sess.workout_day && !e.is_library);
       const sets = await db(`sets?user_id=eq.${uid}&select=*,sessions(session_date,finished)&order=logged_at.desc&limit=1500`);
       const hist = historyByExercise(sets.filter((s) => s.sessions?.finished));
       const strengthBench = hist[all.find((e) => e.name === "Barbell Bench Press" && !e.is_library)?.id] || [];
@@ -138,7 +199,9 @@ export default async function handler(req, res) {
       if (!sess) return json(res, 403, { error: "Not your session." });
       if (sess.finished) return json(res, 400, { error: "This session is already finished." });
       const planned = (await db(`exercises?id=eq.${pid}&user_id=eq.${uid}&select=*`))[0];
-      if (!planned || planned.is_library || Number(planned.workout_day) !== Number(sess.workout_day)) return json(res, 400, { error: "That exercise is not on this session." });
+      const onSplit = sess.split_key ? namesForSplit(sess.split_key) : null;
+      const onThisSplit = onSplit && onSplit.has(normalizeName(planned?.name));
+      if (!planned || (onSplit ? !onThisSplit : planned.is_library || Number(planned.workout_day) !== Number(sess.workout_day))) return json(res, 400, { error: "That exercise is not on this session." });
       const undo = b.replacement_name == null || String(b.replacement_name).trim() === "";
       try {
         if (undo) {
@@ -146,8 +209,10 @@ export default async function handler(req, res) {
           const suggestion = await slotSuggestion(uid, sess, planned, null);
           return json(res, 200, { ok: true, suggestion });
         }
-        const option = substitutionOptions(planned.name).options.find((o) => normalizeName(o.name) === normalizeName(b.replacement_name));
-        if (!option) return json(res, 400, { error: substitutionOptions(planned.name).note || "That is not a substitute for this exercise." });
+        const book = playbookSwap(planned.name);
+        const generic = substitutionOptions(planned.name);
+        const option = [...book.options, ...generic.options].find((o) => normalizeName(o.name) === normalizeName(b.replacement_name));
+        if (!option) return json(res, 400, { error: generic.note || book.note || "That is not a substitute for this exercise." });
         const repl = await ensureReplacement(uid, planned, option);
         if (repl.id === planned.id) return json(res, 400, { error: "That is already the planned exercise." });
         const existing = await db(`session_swaps?user_id=eq.${uid}&session_id=eq.${sid}&planned_exercise_id=eq.${pid}&select=id`);
@@ -175,7 +240,137 @@ export default async function handler(req, res) {
 }
 
 const num = (v) => (v === "" || v == null ? null : Number(v));
+function ringsFrom(body) {
+  const rings = {};
+  for (const key of ["arms", "trunk", "legs"]) {
+    const n = Number(body?.[key]);
+    if (Number.isFinite(n)) rings[key] = { ready: true, pct: n };
+  }
+  return rings;
+}
 async function own(uid, sid) { return (await db(`sessions?id=eq.${Number(sid)}&user_id=eq.${uid}&select=id`)).length > 0; }
+
+async function benchJustUnlocked(uid, row) {
+  if (!benchUnlockFromSet({ ...row, name: "Barbell Bench Press" }) && !(Number(row.load) >= 225 && Number(row.reps) >= 1)) return false;
+  const ex = (await db(`exercises?id=eq.${Number(row.exercise_id)}&user_id=eq.${uid}&select=name`))[0];
+  if (!ex || !benchUnlockFromSet({ ...row, name: ex.name })) return false;
+  const prior = await db(`sets?user_id=eq.${uid}&exercise_id=eq.${Number(row.exercise_id)}&load=gte.225&reps=gte.1&id=neq.${Number(row.id || 0)}&select=id,completed,set_kind&limit=20`);
+  const earlier = (prior || []).some((set) => set.completed !== false && (set.set_kind || "work") !== "benchmark");
+  return !earlier;
+}
+
+async function startV3(res, uid, b) {
+  const split = b.split ? splitByKey(String(b.split)) : null;
+  const sport = ["swim", "bike", "run", "brick"].includes(b.sport) ? b.sport : null;
+  if (b.split && !split) return json(res, 400, { error: "That lift day is not on the plan." });
+  if (!split && !sport) return json(res, 400, { error: "Pick a lift day or a sport." });
+  const patch = { bodyweight: num(b.bodyweight), sleep: num(b.sleep), energy: num(b.energy), soreness: num(b.soreness), deload: !!b.deload };
+  patch.readiness = readiness(patch.sleep, patch.energy, patch.soreness).level;
+  const workoutDay = split ? split.day : workoutDayFor("cardio", sport);
+  try {
+    const filter = split
+      ? `sessions?user_id=eq.${uid}&split_key=eq.${split.key}&finished=eq.false&select=id&order=id.desc&limit=1`
+      : `sessions?user_id=eq.${uid}&sport=eq.${sport}&modality=eq.cardio&finished=eq.false&select=id&order=id.desc&limit=1`;
+    const open = await db(filter);
+    const body = { ...patch, modality: split ? "lift" : "cardio", sport: sport || null, split_key: split ? split.key : null };
+    let sid;
+    if (open.length) {
+      sid = open[0].id;
+      await db(`sessions?id=eq.${sid}&user_id=eq.${uid}`, { method: "PATCH", body, prefer: "return=minimal" });
+    } else {
+      const row = await db("sessions", { method: "POST", body: { user_id: uid, workout_day: workoutDay, ...body } });
+      sid = row[0].id;
+    }
+    const adapted = split ? adaptSplit(split, { weekIndex: Math.max(0, Number(b.week) || 0), rings: ringsFrom(b) }) : null;
+    const exercises = adapted ? await ensureSplitExercises(uid, adapted) : [];
+    return json(res, 200, { session_id: sid, resumed: !!open.length, readiness: readiness(patch.sleep, patch.energy, patch.soreness), exercises });
+  } catch (e) {
+    const msg = v3MigrationMessage(e);
+    if (msg) return json(res, 400, { error: msg });
+    throw e;
+  }
+}
+
+async function ensureSplitExercises(uid, split) {
+  const all = await db(`exercises?user_id=eq.${uid}&select=*&order=workout_day,sort_order`);
+  const matched = matchSplit(all, split);
+  const out = [];
+  for (let i = 0; i < matched.length; i++) {
+    if (matched[i].exercise) { out.push(matched[i].exercise); continue; }
+    const blueprint = matched[i].blueprint;
+    const row = {
+      user_id: uid, template_id: null, workout_day: null, sort_order: 800 + i, name: blueprint.name,
+      rule: "70.3 strength", kind: blueprint.kind, unilateral: !!blueprint.unilateral, heavy_offset: blueprint.heavy_offset,
+      subordinate_to: null, sets: blueprint.sets, rep_low: blueprint.rep_low, rep_high: blueprint.rep_high,
+      start_load: blueprint.start_load, start_reps: blueprint.rep_low, increment: blueprint.increment ?? 5,
+      goal_load: null, goal_reps: null, goal_date: null, is_library: true,
+      note: "70.3 strength block. The five-day plan is unchanged.",
+    };
+    const created = (await db("exercises", { method: "POST", body: row }))[0];
+    all.push(created);
+    out.push(created);
+  }
+  return out;
+}
+
+async function savePhase(res, uid, b) {
+  const override = b.override === "upper" || b.override === "ironman" ? b.override : null;
+  const today = chicagoDate();
+  const switched = override === "ironman" ? (/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || "")) ? String(b.date) : today) : null;
+  try {
+    await db("profiles?on_conflict=user_id", { method: "POST", body: { user_id: uid, phase_override: override, phase_switched_on: switched }, prefer: "resolution=merge-duplicates,return=minimal" });
+    return json(res, 200, { ok: true, override, switched_on: switched });
+  } catch (e) {
+    const msg = v3MigrationMessage(e);
+    if (msg) return json(res, 400, { error: msg });
+    throw e;
+  }
+}
+
+async function saveGoal703(res, uid, b) {
+  const patch = { user_id: uid };
+  if (b.goal_703_seconds !== undefined) {
+    if (b.goal_703_seconds === "" || b.goal_703_seconds == null) patch.goal_703_seconds = null;
+    else {
+      const n = Math.round(Number(b.goal_703_seconds));
+      if (!Number.isFinite(n) || n < 60 || n > 86400) return json(res, 400, { error: "Goal time looks off." });
+      patch.goal_703_seconds = n;
+    }
+  }
+  if (b.ftp_watts !== undefined) {
+    if (b.ftp_watts === "" || b.ftp_watts == null) patch.ftp_watts = null;
+    else {
+      const n = Number(b.ftp_watts);
+      if (!Number.isFinite(n) || n <= 0 || n > 600) return json(res, 400, { error: "FTP looks off." });
+      patch.ftp_watts = n;
+    }
+  }
+  try {
+    await db("profiles?on_conflict=user_id", { method: "POST", body: patch, prefer: "resolution=merge-duplicates,return=minimal" });
+    return json(res, 200, { ok: true, goal_703_seconds: patch.goal_703_seconds ?? null, ftp_watts: patch.ftp_watts ?? null });
+  } catch (e) {
+    const msg = v3MigrationMessage(e);
+    if (msg) return json(res, 400, { error: msg });
+    throw e;
+  }
+}
+
+async function saveCardio(res, uid, b) {
+  const cleaned = cleanCardio(b);
+  if (cleaned.error) return json(res, 400, { error: cleaned.error });
+  const row = { user_id: uid, ...cleaned.value, updated_at: new Date().toISOString() };
+  if (!row.log_date) row.log_date = chicagoDate();
+  if (row.session_id && !(await own(uid, row.session_id))) return json(res, 403, { error: "Not your session." });
+  try {
+    const saved = await db("cardio_logs", { method: "POST", body: row });
+    if (row.session_id) await db(`sessions?id=eq.${Number(row.session_id)}&user_id=eq.${uid}`, { method: "PATCH", body: { finished: true }, prefer: "return=minimal" });
+    return json(res, 200, { ok: true, log: saved?.[0] || null });
+  } catch (e) {
+    const msg = v3MigrationMessage(e);
+    if (msg) return json(res, 400, { error: msg });
+    throw e;
+  }
+}
 
 function setLine(ex, st) {
   return st.sets ? `${ex.name}: ${st.load ?? "bw"} x ${st.reps.join("/")}${st.avg_rir != null ? ", avg RIR " + Math.round(st.avg_rir * 10) / 10 : ""}, pain ${st.max_pain}${st.heavy ? `, heavy ${st.heavy.load} x ${st.heavy.reps}` : ""}${st.asymmetry != null ? `, L/R gap ${st.asymmetry}%` : ""}` : `${ex.name}: not logged`;

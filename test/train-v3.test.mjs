@@ -1,0 +1,322 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { suggest } from "../lib/train.js";
+import {
+  addDays, mondayOf, isStrengthBenchName, benchUnlockFromSet, benchMilestone, resolvePhase,
+  buildPlan, weekOn, dayOn, nextSplitKey, cardioPrescription, progressStrength,
+  estimate703, bikeSpeedMps, inferFtp, cleanCardio, weekVolume, recentWeeks, assembleV3,
+  flattenCardio, SPLITS, BENCH_GOAL, RACE_DATE, RACE_FTP_FRACTION, T1_SEC, T2_SEC, SWIM_YD, BIKE_MI, RUN_MI,
+  V3_MIGRATION, adaptSplit, playbookSwap, laggingRegion,
+} from "../lib/train-v3.js";
+
+function work(load, reps, extra = {}) {
+  return { set_kind: "work", load, reps, rir: 2, pain: 0, completed: true, ...extra };
+}
+
+test("dates stay on the calendar, and the race week starts on Monday", () => {
+  assert.equal(addDays("2027-07-10", 1), "2027-07-11");
+  assert.equal(mondayOf("2027-07-10"), "2027-07-05");
+  assert.equal(mondayOf("2027-01-04"), "2027-01-04");
+  assert.equal(mondayOf("2027-01-03"), "2026-12-28");
+});
+
+test("only a completed barbell bench at 225 or more opens the next phase", () => {
+  assert.equal(isStrengthBenchName("Barbell Bench Press"), true);
+  assert.equal(isStrengthBenchName("Barbell Bench Press, Volume"), false);
+  assert.equal(isStrengthBenchName("Dumbbell Bench Press"), false);
+  assert.equal(isStrengthBenchName("Close-Grip Bench Press"), false);
+  assert.equal(benchUnlockFromSet({ name: "Barbell Bench Press", load: 225, reps: 1, completed: true }), true);
+  assert.equal(benchUnlockFromSet({ name: "Barbell Bench Press", load: 230, reps: 1, completed: true, set_kind: "heavy" }), true);
+  assert.equal(benchUnlockFromSet({ name: "Barbell Bench Press", load: 225, reps: 0, completed: true }), false);
+  assert.equal(benchUnlockFromSet({ name: "Barbell Bench Press", load: 224.5, reps: 3, completed: true }), false);
+  assert.equal(benchUnlockFromSet({ name: "Barbell Bench Press", load: 225, reps: 1, completed: false }), false);
+  assert.equal(benchUnlockFromSet({ name: "Barbell Bench Press, Volume", load: 225, reps: 5, completed: true }), false);
+  const early = benchMilestone([
+    { name: "Barbell Bench Press", load: 205, reps: 4, completed: true, session_date: "2026-11-20" },
+    { name: "Barbell Bench Press, Volume", load: 225, reps: 1, completed: true, session_date: "2026-11-22" },
+  ]);
+  assert.equal(early.hit, false);
+  assert.equal(early.best.load, 205);
+  assert.equal(early.remaining, 20);
+  assert.equal(early.goal, BENCH_GOAL);
+  const hit = benchMilestone([
+    { id: 2, name: "Barbell Bench Press", load: 225, reps: 1, completed: true, session_date: "2027-02-02" },
+    { id: 1, name: "Barbell Bench Press", load: 230, reps: 1, completed: true, session_date: "2027-03-01" },
+  ]);
+  assert.equal(hit.hit, true);
+  assert.equal(hit.first.date, "2027-02-02");
+  assert.equal(hit.best.load, 230);
+});
+
+test("the phase follows the bench unless he overrides it", () => {
+  const shy = benchMilestone([{ name: "Barbell Bench Press", load: 205, reps: 3, completed: true, session_date: "2026-11-20" }]);
+  const made = benchMilestone([{ name: "Barbell Bench Press", load: 225, reps: 1, completed: true, session_date: "2027-02-14" }]);
+  assert.equal(resolvePhase({ milestone: shy, today: "2026-11-28" }).phase, "upper");
+  const auto = resolvePhase({ milestone: made, today: "2027-02-20" });
+  assert.equal(auto.phase, "ironman");
+  assert.equal(auto.source, "bench");
+  assert.equal(auto.switchedOn, "2027-02-14");
+  const stay = resolvePhase({ override: "upper", milestone: made, today: "2027-02-20" });
+  assert.equal(stay.phase, "upper");
+  assert.equal(stay.source, "override");
+  const early = resolvePhase({ override: "ironman", switchedOn: "2026-12-15", milestone: shy, today: "2026-12-20" });
+  assert.equal(early.phase, "ironman");
+  assert.equal(early.switchedOn, "2026-12-15");
+  const earlyToday = resolvePhase({ override: "ironman", milestone: shy, today: "2026-12-01" });
+  assert.equal(earlyToday.switchedOn, "2026-12-01");
+});
+
+test("the week is built backward from Muncie and mixes lift days with cardio", () => {
+  const plan = buildPlan("2027-01-04");
+  assert.equal(plan.race, RACE_DATE);
+  assert.equal(plan.weeks[0].start, "2027-01-04");
+  assert.equal(plan.weeks[0].phase, "base");
+  assert.equal(plan.weeks.at(-1).race_week, true);
+  assert.equal(plan.weeks.at(-1).phase, "taper");
+  assert.equal(plan.weeks.at(-2).phase, "taper");
+  assert.equal(plan.weeks.at(-3).phase, "peak");
+  const phases = new Set(plan.weeks.map((week) => week.phase));
+  assert.deepEqual([...phases].sort(), ["base", "build", "peak", "taper"]);
+  const base = plan.weeks[0];
+  const lifts = base.days.filter((day) => day.lift);
+  assert.ok(lifts.length >= 3);
+  assert.ok(base.days.some((day) => day.lift && day.cardio));
+  assert.ok(base.days.some((day) => day.cardio === "swim"));
+  assert.ok(base.days.some((day) => day.cardio === "bike"));
+  assert.ok(base.days.some((day) => day.cardio === "run"));
+  assert.equal(base.days[0].lift, "push_a");
+  assert.equal(base.days[0].lift_label, "Push A");
+  const odd = plan.weeks[1];
+  assert.equal(odd.days[0].lift, "push_b");
+  const race = plan.weeks.at(-1).days.find((day) => day.date === RACE_DATE);
+  assert.equal(race.race, true);
+  assert.equal(race.weekday, "Sat");
+  assert.equal(race.lift, null);
+  const late = buildPlan("2027-06-01");
+  assert.ok(late.weeks.length < plan.weeks.length);
+  assert.equal(late.weeks.at(-1).phase, "taper");
+  assert.equal(late.weeks[0].phase !== "base" || late.weeks.length > 8, true);
+  const midweek = buildPlan("2027-01-06");
+  const firstDays = midweek.weeks[0].days.filter((day) => day.before);
+  assert.equal(firstDays.length, 2);
+  assert.equal(dayOn(plan, "2027-01-04").day.lift, "push_a");
+  assert.equal(weekOn(plan, "2027-07-10").race_week, true);
+});
+
+test("normal weeks keep at least three lifts, and race week does not", () => {
+  const plan = buildPlan("2027-01-04");
+  for (const week of plan.weeks) {
+    if (week.race_week) continue;
+    assert.ok(week.days.filter((day) => day.lift).length >= 3, week.phase + " " + week.start);
+  }
+  const raceWeek = plan.weeks.at(-1);
+  assert.ok(raceWeek.days.filter((day) => day.lift).length < 3);
+});
+
+test("the six days are the playbook block, with warm-ups and road swaps", () => {
+  const push = SPLITS.push_a;
+  assert.equal(push.exercises[0].name, "Barbell Bench Press");
+  assert.equal(push.exercises[0].kind, "primary");
+  assert.equal(push.exercises[0].scheme, "4 x 10, 8, 6, 6");
+  assert.match(push.warm[0], /Band pull-aparts/);
+  assert.match(push.finisher, /Push-up burnout/);
+  assert.equal(push.exercises.length, 6);
+  assert.equal(SPLITS.pull_a.exercises[0].name, "Deadlift");
+  assert.equal(SPLITS.legs_a.exercises[0].name, "Back Squat");
+  assert.equal(SPLITS.push_b.exercises[0].name, "Standing Overhead Press");
+  assert.equal(SPLITS.pull_b.exercises[0].name, "Barbell Row");
+  assert.equal(SPLITS.legs_b.exercises[0].name, "Romanian Deadlift");
+  assert.equal(SPLITS.legs_b.exercises.some((ex) => ex.name === "Bulgarian Split Squat"), true);
+  const road = playbookSwap("Barbell Bench Press").options.map((o) => o.name);
+  assert.ok(road.includes("Dumbbell Floor Press"));
+  assert.ok(road.includes("Deep Push-Up"));
+  assert.equal(nextSplitKey([]), "push_a");
+  assert.equal(nextSplitKey(["legs_a", "push_a"]), "push_b");
+  assert.equal(nextSplitKey(["legs_b"]), "push_a");
+});
+
+test("a lagging scan region moves one accessory, and variations rotate without touching the anchor", () => {
+  const seed = adaptSplit(SPLITS.push_a, { weekIndex: 0 });
+  assert.equal(seed.exercises.map((ex) => ex.name).join("|"), SPLITS.push_a.exercises.map((ex) => ex.name).join("|"));
+  const arms = adaptSplit(SPLITS.push_a, { weekIndex: 0, rings: { arms: { ready: true, pct: 20 }, trunk: { ready: true, pct: 80 }, legs: { ready: true, pct: 70 } } });
+  assert.equal(arms.lag, "arms");
+  assert.equal(arms.exercises[0].name, "Barbell Bench Press");
+  assert.equal(arms.exercises.find((ex) => ex.name === "Close-Grip Bench Press") != null, true);
+  assert.equal(arms.exercises.some((ex) => ex.name === "Cable Fly"), false);
+  const later = adaptSplit(SPLITS.push_a, { weekIndex: 4 });
+  assert.equal(later.exercises.find((ex) => ex.name === "Dumbbell Fly") != null, true);
+  assert.equal(laggingRegion({ arms: { pct: 40 }, trunk: { pct: 44 }, legs: { pct: 42 } }), null);
+});
+
+test("an easy session adds a set instead of jumping the weight", () => {
+  const ex = { id: 1, name: "Barbell Bench Press", kind: "primary", sets: 4, rep_low: 6, rep_high: 10, increment: 5, start_load: 185 };
+  const easy = [{ session_date: "2027-03-01", sets: [work(185, 6, { rir: 3 }), work(185, 6, { rir: 3 }), work(185, 6, { rir: 3 }), work(185, 6, { rir: 3 })] }];
+  const out = progressStrength(ex, easy, { phase: "build" });
+  assert.equal(out.load, 185);
+  assert.equal(out.sets, 5);
+  assert.equal(out.status, "sets");
+});
+
+test("a bike prescription names the inputs and the watts when FTP is known", () => {
+  const easy = cardioPrescription("bike_endurance", { phase: "base", weekInPhase: 1, weeksInPhase: 8, date: "2027-01-12" });
+  assert.equal(easy.sport, "bike");
+  assert.ok(easy.minutes >= 45);
+  assert.ok(easy.inputs.includes("power"));
+  assert.ok(easy.inputs.includes("distance_mi"));
+  assert.match(easy.detail, /Trainer is fine/);
+  assert.equal(easy.detail.includes("\u2014"), false);
+  const powered = cardioPrescription("bike_race", { phase: "peak", weekInPhase: 2, weeksInPhase: 3, ftp: 250, date: "2027-06-16" });
+  assert.match(powered.detail, /watts/);
+  assert.match(powered.detail, /Outside/);
+  const brick = cardioPrescription("brick_long", { phase: "build", weekInPhase: 5, weeksInPhase: 10, date: "2027-04-10" });
+  assert.equal(brick.sport, "brick");
+  assert.equal(brick.blocks.length, 2);
+  assert.equal(brick.blocks[0].sport, "bike");
+  assert.equal(brick.blocks[1].sport, "run");
+});
+
+test("base and build add weight, peak and taper hold it and may add a rep", () => {
+  const ex = { id: 1, name: "Barbell Bench Press", kind: "primary", sets: 4, rep_low: 4, rep_high: 6, increment: 5, start_load: 185 };
+  const hist = [{ session_date: "2027-03-01", sets: [work(185, 4), work(185, 4), work(185, 4), work(185, 4, { rir: 3 })] }];
+  const grown = progressStrength(ex, hist, { phase: "build" });
+  assert.equal(grown.load, suggest(ex, hist, {}).load);
+  assert.equal(grown.load, 190);
+  const held = progressStrength(ex, hist, { phase: "peak" });
+  assert.equal(held.load, 185);
+  assert.equal(held.status, "reps");
+  assert.equal(held.reps, 5);
+  const taper = progressStrength(ex, hist, { phase: "taper" });
+  assert.equal(taper.sets, 2);
+  assert.equal(taper.load, 185);
+  const grind = [{ session_date: "2027-03-01", sets: [work(185, 4, { rir: 1 }), work(185, 4, { rir: 1 }), work(185, 4, { rir: 1 }), work(185, 4, { rir: 1 })] }];
+  const stay = progressStrength(ex, grind, { phase: "peak" });
+  assert.equal(stay.status, "hold");
+  assert.equal(stay.load, 185);
+});
+
+test("the 70.3 estimate is the three legs plus seven minutes of transitions", () => {
+  const swims = [{ log_date: "2027-04-01", distance_yd: 2000, duration_sec: 2000 * 1.2 }];
+  const bikes = [{ log_date: "2027-04-02", duration_sec: 20 * 60, avg_power: 250, distance_mi: 8 }];
+  const runs = [{ log_date: "2027-04-03", distance_mi: 4, duration_sec: 4 * 450, rpe: 8 }];
+  const out = estimate703({ swims, bikes, runs, bodyLb: 210, goalSeconds: 5.5 * 3600, today: "2027-04-10" });
+  assert.equal(out.ready, true);
+  assert.deepEqual(out.missing, []);
+  const ftp = inferFtp(bikes, null);
+  assert.equal(ftp.source, "20min");
+  assert.equal(ftp.ftp, Math.round(250 * 0.95));
+  const power = ftp.ftp * RACE_FTP_FRACTION;
+  const mph = bikeSpeedMps(power, 210) * 2.2369362921;
+  const swim = (SWIM_YD / 100) * (2000 * 1.2 / 2000 * 100);
+  const bike = (BIKE_MI / mph) * 3600;
+  const run = 450 * 1.12 * RUN_MI;
+  assert.equal(out.seconds, Math.round(swim + bike + run + T1_SEC + T2_SEC));
+  assert.equal(T1_SEC + T2_SEC, 7 * 60);
+  assert.match(out.detail, /Estimate/);
+  assert.match(out.parts.bike.note, /72%/);
+  assert.equal(out.clock.includes("\u2014"), false);
+  assert.ok(out.delta_label.length > 0);
+  const partial = estimate703({ swims, bikes: [], runs: [], bodyLb: 210, today: "2027-04-10" });
+  assert.equal(partial.ready, false);
+  assert.equal(partial.seconds, null);
+  assert.ok(partial.missing.includes("bike"));
+  assert.ok(partial.missing.includes("run"));
+  const fromSpeed = estimate703({
+    swims, runs, bodyLb: null, today: "2027-04-10",
+    bikes: [{ log_date: "2027-04-02", distance_mi: 30, duration_sec: 1.5 * 3600 }],
+  });
+  assert.equal(fromSpeed.ready, true);
+  assert.match(fromSpeed.parts.bike.note, /long rides/);
+});
+
+test("a brick counts toward bike and run, and weeks start on Monday", () => {
+  const logs = [
+    { log_date: "2027-01-04", sport: "swim", duration_sec: 1800, distance_yd: 1500 },
+    { log_date: "2027-01-05", sport: "brick", blocks: [{ sport: "bike", duration_sec: 3600, distance_mi: 18 }, { sport: "run", duration_sec: 1200, distance_mi: 3 }] },
+    { log_date: "2026-12-31", sport: "run", duration_sec: 600, distance_mi: 1 },
+  ];
+  const lifts = [
+    { session_id: 1, session_date: "2027-01-04", load: 185, reps: 4, completed: true },
+    { session_id: 1, session_date: "2027-01-04", load: 185, reps: 4, completed: true },
+    { session_id: 2, session_date: "2027-01-06", load: 100, reps: 8, completed: true },
+  ];
+  const week = weekVolume(logs, lifts, "2027-01-06");
+  assert.equal(week.start, "2027-01-04");
+  assert.equal(week.swim.yards, 1500);
+  assert.equal(week.bike.miles, 18);
+  assert.equal(week.run.miles, 3);
+  assert.equal(week.lift.sessions, 2);
+  assert.equal(week.lift.volume, 185 * 8 + 100 * 8);
+  const flat = flattenCardio(logs);
+  assert.equal(flat.bikes.length, 1);
+  assert.equal(flat.runs.filter((row) => row.distance_mi === 3).length, 1);
+  assert.equal(flat.runs.length, 2);
+  const rows = recentWeeks(logs, lifts, "2027-01-06", 2);
+  assert.equal(rows[0].label, "This week");
+  assert.equal(rows[1].run.miles, 1);
+});
+
+test("cardio input is rejected when the sport or the effort is missing", () => {
+  assert.equal(cleanCardio({ sport: "row" }).error.includes("Pick"), true);
+  assert.match(cleanCardio({ sport: "bike" }).error, /distance or a time/);
+  const bike = cleanCardio({ sport: "bike", log_date: "2027-03-01", distance_mi: 20, duration_sec: 3600, avg_power: 180, avg_hr: 140, rpe: 4, notes: "Trainer." });
+  assert.equal(bike.value.sport, "bike");
+  assert.equal(bike.value.avg_power, 180);
+  const brick = cleanCardio({
+    sport: "brick",
+    log_date: "2027-03-02",
+    blocks: [
+      { sport: "bike", distance_mi: 20, duration_sec: 3600 },
+      { sport: "run", distance_mi: 3, duration_sec: 1500 },
+    ],
+  });
+  assert.equal(brick.value.blocks.length, 2);
+  assert.equal(brick.value.duration_sec, 5100);
+  assert.match(cleanCardio({ sport: "bike", avg_hr: 10, duration_sec: 60 }).error, /Heart rate/);
+});
+
+test("assemble keeps the upper block until the bench, then builds from that date", () => {
+  const before = assembleV3({
+    profile: {},
+    benchSets: [{ name: "Barbell Bench Press", load: 205, reps: 4, completed: true, session_date: "2026-11-20" }],
+    cardioLogs: [],
+    today: "2026-11-28",
+    bodyLb: 248,
+  });
+  assert.equal(before.phase, "upper");
+  assert.equal(before.active, false);
+  assert.equal(before.bench.remaining, 20);
+  assert.equal(before.plan.start, "2026-11-28");
+  const after = assembleV3({
+    profile: { goal_703_seconds: 5 * 3600 },
+    benchSets: [{ name: "Barbell Bench Press", load: 225, reps: 1, completed: true, session_date: "2027-02-02" }],
+    cardioLogs: [],
+    today: "2027-02-10",
+    bodyLb: 230,
+    recentSplits: ["push_a"],
+  });
+  assert.equal(after.phase, "ironman");
+  assert.equal(after.source, "bench");
+  assert.equal(after.switched_on, "2027-02-02");
+  assert.equal(after.plan.start, "2027-02-02");
+  assert.equal(after.plan.weeks[0].start, mondayOf("2027-02-02"));
+  assert.equal(after.projection.goal_seconds, 18000);
+});
+
+test("the 3.0 migration is additive and locks cardio rows to the owner", () => {
+  const sql = readFileSync(new URL("../" + V3_MIGRATION, import.meta.url), "utf8");
+  const body = sql.replace(/--[^\n]*/g, "").toLowerCase();
+  assert.match(body, /create table if not exists public\.cardio_logs/);
+  assert.match(body, /enable row level security/);
+  assert.match(body, /using \(\(select auth\.uid\(\)\) = user_id\)/);
+  assert.match(body, /with check \(\(select auth\.uid\(\)\) = user_id\)/);
+  assert.match(body, /revoke all on table public\.cardio_logs from anon, authenticated/);
+  assert.match(body, /grant select, insert, update, delete on table public\.cardio_logs to authenticated/);
+  assert.equal(body.includes("revoke all on table public.cardio_logs from service_role"), false);
+  assert.equal(/\bupdate\s+public\./.test(body), false);
+  assert.equal(/\bdelete\s+from\b/.test(body), false);
+  assert.equal(/\btruncate\b/.test(body), false);
+  assert.match(body, /phase_override/);
+  assert.match(body, /goal_703_seconds/);
+  assert.match(body, /split_key/);
+});
