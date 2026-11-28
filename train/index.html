@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>The Training Log, Phase II</title>
+<title>The Training Log</title>
 <link rel="manifest" href="/train/manifest.json">
 <meta name="theme-color" content="#17211F">
 <meta name="mobile-web-app-capable" content="yes">
@@ -451,7 +451,65 @@ body.in .pane.on{animation:rise .28s ease}
   .ring .arc{transition:none}
   body.in .pane.on{animation:none}
   .act:active,.day:active,#appNav button:active{transform:none}
+  .momentcard{animation:none}
 }
+body.in header{padding:4px 12px 6px}
+body.in header .t{font-size:17px}
+body.in header .sub{display:none}
+body.in header button{min-height:32px;min-width:0;height:32px;padding:0 12px;font-size:13px}
+body.in #paneToday .instrument{overflow:hidden;gap:0}
+.today .leadband{margin-top:0}
+.today .rings{margin-top:2px;gap:6px}
+.today .rings.lead .dial,.today .rings.goals .dial,.today .ring .dial{width:52px;height:52px}
+.today .rings.lead .dial svg,.today .rings.goals .dial svg,.today .ring .dial svg{width:52px;height:52px}
+.today .ring .dial .mid{font-size:11px;letter-spacing:-.04em}
+.today .ring .rl{font-size:10px;letter-spacing:.08em}
+.today .ring .rg{font-size:10px}
+.today .band{margin-top:6px}
+.today .band .k{margin:0 0 2px}
+.today .weightsec{margin-top:6px}
+.today .overall,.today .weightsec .overall{margin:0;font-size:13px}
+.today .wline,.today .weightsec .wline{margin:0;font-size:13px}
+.today .mealacts{margin-top:6px}
+.instrument .act{min-height:38px;font-size:15px}
+.weighrow{margin-top:6px}
+.weighrow .btn{min-height:34px;font-size:14px}
+.rings.pair{justify-content:center;gap:22px}
+.rings.pair .ring{flex:0 1 132px}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.choice button,.sportpick button{border:0;border-radius:18px;background:#1A211F;color:#EFEEE7;font:600 18px/1.1 var(--sans);min-height:92px;cursor:pointer}
+.sportpick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.sportpick button{min-height:64px;font-size:16px}
+.choice button.on,.sportpick button.on{box-shadow:inset 0 0 0 1.5px #3E97BC}
+.planline{margin:8px 0 0;color:#C9CFCB;font-size:15px}
+.liftlist{margin:12px 0 0;color:#EFEEE7;font-size:16px;line-height:1.45}
+.rxrow{display:flex;gap:8px;margin-top:10px}
+.rxrow .btn{margin:0;min-height:40px;border-radius:999px}
+.weekhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 8px}
+.weekhead .mono{letter-spacing:.14em}
+.weekhead button{width:auto;min-width:64px;height:36px;padding:0 12px;border:0;border-radius:999px;background:rgba(239,238,231,.08);color:#EFEEE7;font:600 14px/1 var(--sans)}
+body.in #days .day .n.wd{width:54px;min-width:54px;flex:none;font-size:15px;font-weight:600}
+.rxrow{align-items:center}
+.rxrow .btn{width:auto;flex:none;min-width:40px;min-height:36px;padding:0 12px}
+.rxrow span{font-variant-numeric:tabular-nums}
+.cardiofields{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:10px}
+.cardiofields .wide,.cardiofields .pills,.cardiofields .notebox,.cardiofields .btn{grid-column:1 / -1}
+.cardiofields .dial{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center}
+.cardiofields .fig{min-height:36px;font:560 22px/1 var(--sans);background:none;border:0;color:inherit;padding:0}
+.cardiofields .step{width:36px;height:36px;font-size:18px}
+.day.today{box-shadow:inset 3px 0 0 #3E97BC}
+.day small{display:block;color:#9BA2A6;font-size:12px;font-weight:500;margin-top:2px}
+.vol{padding:8px 0 10px;border-bottom:1px solid #2c3834}
+.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin-top:8px}
+.vgrid span{display:block;color:#9BA2A6;font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+.vgrid b{display:block;margin-top:2px;font-size:15px;font-weight:560;font-variant-numeric:tabular-nums}
+.moment{position:fixed;inset:0;z-index:90;background:rgba(8,10,9,.72);display:flex;align-items:flex-end;justify-content:center}
+.moment[hidden]{display:none}
+.momentcard{width:min(440px,100%);background:#161C1A;border-radius:28px 28px 0 0;padding:28px 22px calc(22px + env(safe-area-inset-bottom));text-align:left}
+.momentnum{font-size:88px;font-weight:560;letter-spacing:-.05em;line-height:.86;margin:6px 0 8px}
+.momentcard p{margin:8px 0 0;color:#C9CFCB;font-size:17px;line-height:1.35}
+.cardiofields .lbl{text-align:left}
+.notebox{width:100%;min-height:44px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -491,6 +549,7 @@ body.in .pane.on{animation:rise .28s ease}
 <section id="sWork" class="screen">
   <div class="panelbar"><button class="btn ghost" id="backBtn">Back</button><span class="mono" id="wDayLabel"></span></div>
   <h1 class="serif" id="wTitle"></h1>
+  <div id="v3Start" hidden></div>
   <div id="startBox">
     <p class="lead">Four inputs, then the day adjusts to how you actually showed up. The app recommends, you decide.</p>
     <div class="ready">
@@ -550,7 +609,21 @@ body.in .pane.on{animation:rise .28s ease}
       <div><div class="mono" style="font-size:9px">Fat</div><input class="n p-target_fat" type="number" min="0" step="1" inputmode="numeric"></div>
       <div><div class="mono" style="font-size:9px">Water oz</div><input class="n p-target_hydration_oz" type="number" min="0" step="1" inputmode="numeric" placeholder="100" aria-label="Daily water goal in ounces"></div>
     </div>
-    <button class="btn sm" id="saveProfile" style="margin-top:8px">Save</button></div>
+    <button class="btn sm" id="saveProfile" style="margin-top:8px">Save</button>
+    <div class="nm" style="margin-top:14px">70.3</div>
+    <p class="small">Follow the bench until a completed 225. Start prep early, or stay on this block, whenever you want. The finish goal is an estimate target, not a promise.</p>
+    <div class="rxrow">
+      <button type="button" class="btn ghost" id="phaseAuto">Follow the bench</button>
+      <button type="button" class="btn ghost" id="phaseUpper">Stay on this block</button>
+      <button type="button" class="btn ghost" id="phaseIron">Start 70.3 prep</button>
+    </div>
+    <div class="goal-edit" style="margin-top:10px">
+      <div><div class="mono" style="font-size:9px">Goal hours</div><input class="n" id="goal703h" type="number" min="1" max="12" step="1" inputmode="numeric"></div>
+      <div><div class="mono" style="font-size:9px">Goal minutes</div><input class="n" id="goal703m" type="number" min="0" max="59" step="1" inputmode="numeric"></div>
+      <div><div class="mono" style="font-size:9px">FTP watts</div><input class="n" id="ftpWatts" type="number" min="1" max="600" step="1" inputmode="numeric"></div>
+    </div>
+    <button class="btn sm" id="save703" style="margin-top:8px">Save 70.3</button>
+    </div>
   <p class="lead" style="margin-top:16px">Per exercise: starting load is where the trend begins, the goal is where it ends, the date is when. Increment is the smallest jump the app will ever suggest.</p>
   <div id="goalList"></div>
 </section>
@@ -573,6 +646,15 @@ body.in .pane.on{animation:rise .28s ease}
 <div id="padSheet" class="cover" hidden>
   <div class="coverbar"><button type="button" id="closePad">Close</button><span class="mono" id="padLabel">Number</span></div>
   <div class="coverbody"><div id="padRead">0</div><div class="pad" id="padKeys"></div><button type="button" class="btn rust" id="padDone">Done</button></div>
+</div>
+<div id="phaseMoment" class="moment" hidden>
+  <div class="momentcard">
+    <div class="kicker" id="momentKicker">Bench</div>
+    <div class="momentnum" id="momentNum">225</div>
+    <p id="momentLead"></p>
+    <p id="momentSub"></p>
+    <button type="button" class="btn rust" id="momentGo">See the week</button>
+  </div>
 </div>
 <div id="toast" hidden></div>
 
@@ -649,10 +731,10 @@ function applyFocus() {
   const exercises = cards.filter((c) => !c.dataset.deck);
   const exAt = exercises.indexOf(card);
   const deck = card.dataset.deck;
-  $("focusCount").textContent = deck === "warm" ? "Warm-up" : deck === "after" ? "After" : `Exercise ${exAt + 1} of ${exercises.length}`;
+  $("focusCount").textContent = deck === "warm" ? "Warm-up" : deck === "after" ? "After" : deck === "cardio" ? "Log" : `Exercise ${exAt + 1} of ${exercises.length}`;
   $("focusDots").innerHTML = cards.map((_, i) => `<i class="${i === state.focusAt ? "on" : ""}"></i>`).join("");
   $("focusPrev").disabled = state.focusAt === 0;
-  $("focusNext").textContent = state.focusAt === cards.length - 1 ? "Finish" : "Next";
+  $("focusNext").textContent = state.focusAt === cards.length - 1 ? (state.block === "cardio" ? "Log" : "Finish") : "Next";
   $("focusChange").disabled = !card.querySelector(".swapopen");
   if ($("swapShade")) $("swapShade").hidden = state.swapOpen == null;
   layoutSets(true);
@@ -679,7 +761,7 @@ $("focusPrev").onclick = () => stepFocus(-1);
 $("focusChange").onclick = () => openCurrentSwap();
 $("focusNext").onclick = () => {
   const n = document.querySelectorAll("#exList .ex").length;
-  if ((state.focusAt || 0) >= n - 1) $("finishBtn").click();
+  if ((state.focusAt || 0) >= n - 1) { if (state.block === "cardio") logCardio(); else $("finishBtn").click(); }
   else stepFocus(1);
 };
 $("swapShade").onclick = () => { const c = document.querySelector(".swapcancel"); if (c) c.click(); };
@@ -699,6 +781,8 @@ $("exList").addEventListener("pointerup", (e) => {
 });
 $("exList").addEventListener("pointercancel", () => { gesture = null; });
 $("exList").addEventListener("click", (e) => {
+  const cardioStep = e.target.closest("[data-cstep]");
+  if (cardioStep) { bumpCardio(cardioStep); return; }
   const row = e.target.closest(".set");
   if (!row || !document.body.classList.contains("focus")) return;
   if (e.target.closest(".sum") && row.classList.contains("checked")) { openSetEditor(row); return; }
@@ -1116,6 +1200,7 @@ async function saveEditedSet() {
         if (d.set.logged_at) row.dataset.loggedAt = d.set.logged_at;
         syncGlide(row);
       }
+      if (d.bench_unlocked) noteBench(true);
     } else if (!rewriteQueue(row, payload)) {
       const d = await post({ action: "set", session_id: state.session.id, exercise_id: Number(row.dataset.ex), set_number: Number(row.dataset.set), side: row.dataset.side || null, set_kind: row.dataset.kind || "work", load: payload.load, reps: payload.reps, seconds: payload.seconds, rir: payload.rir, pain: payload.pain, assist_load: payload.assist_load });
       if (d.id) row.dataset.id = String(d.id);
@@ -1376,7 +1461,7 @@ function renderMonthList() {
   const el = $("monthList");
   if (!el) return;
   const rows = state.liftingMonths || [];
-  const chart = scansChartHtml(state.scans || []);
+  const chart = volumeHtml(state.volumeWeeks) + scansChartHtml(state.scans || []);
   const list = rows.length
     ? `<p class="quiet histnote">Five lifting days each week.</p><div class="mlist">${rows.map(monthRowHtml).join("")}</div>`
     : (chart ? "" : `<div class="small">Loading</div>`);
@@ -1402,6 +1487,7 @@ function nudgeMonth(delta) {
 async function loadHistory() {
   const d = await api("/train-next?history=1");
   state.liftingMonths = d.months || [];
+  state.volumeWeeks = d.weeks || [];
   if (histView === "list") renderMonthList();
 }
 async function loadCal(month, opts = {}) {
@@ -1625,6 +1711,41 @@ function hydrationTarget(value) {
   const n = value == null || value === "" ? NaN : Number(value);
   return Number.isFinite(n) && n > 0 ? n : 100;
 }
+function insideRing(label, mid, sub, pct, color, attrs) {
+  const C = 2 * Math.PI * 28;
+  const dash = (Math.max(0, Math.min(1, Number(pct) || 0)) * C).toFixed(1);
+  const tag = attrs && attrs.button ? "button" : "div";
+  const type = tag === "button" ? " type=\"button\"" : "";
+  const id = attrs && attrs.id ? ` id="${attrs.id}"` : "";
+  const aria = attrs && attrs.label ? ` aria-label="${esc(attrs.label)}"` : "";
+  const extra = attrs && attrs.extra ? " " + attrs.extra : "";
+  return `<${tag}${type}${id} class="ring goal"${aria}${extra}><span class="dial"><svg viewBox="0 0 72 72" aria-hidden="true"><circle class="track" cx="36" cy="36" r="28"></circle><circle class="arc" cx="36" cy="36" r="28" style="stroke:${color};stroke-dasharray:${dash} ${C.toFixed(1)}"></circle></svg><span class="mid">${mid}</span></span><div class="rl">${esc(label)}</div><div class="rg">${esc(sub || "")}</div></${tag}>`;
+}
+function foodDial(label, current, target, color, tap) {
+  const cur = current == null || current === "" ? null : Number(current);
+  const tgt = target == null || target === "" ? null : Number(target);
+  const pct = tgt > 0 ? Math.max(0, Math.min(1, (cur || 0) / tgt)) : 0;
+  const mid = cur == null ? "-" : String(Math.round(cur));
+  const sub = tgt > 0 ? "goal " + fmtFood(tgt) : "";
+  return insideRing(label, mid, sub, pct, color, tap ? { button: true, id: "openWater", label: "Log water" } : null);
+}
+function shortClock(seconds) {
+  if (seconds == null || !Number.isFinite(Number(seconds))) return "-";
+  const s = Math.round(Number(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}`;
+  return `${m}m`;
+}
+function finishSub(p) {
+  if (!p) return "estimate";
+  if (p.ready) return p.delta_label ? "estimate, " + p.delta_label.replace(" the goal", "") : "estimate";
+  const miss = p.missing || [];
+  if (!miss.length) return "estimate";
+  if (miss.length === 3) return "log cardio";
+  if (miss.length === 1) return "need a " + miss[0];
+  return "need " + miss.join(", ");
+}
 function ringHtml(label, current, target, color, tap) {
   const cur = current == null || current === "" ? null : Number(current);
   const tgt = target == null || target === "" ? null : Number(target);
@@ -1644,10 +1765,19 @@ function todayStack(phy, p, food, ounces, prog) {
   const quiet = ready ? `<p class="overall">${fmtFood(phy.overall)}% toward the goal physique</p>` : "";
   const muscle = ready ? `<div class="band"><div class="mono k">Muscle</div><div class="rings goals">${goalRingHtml("arms", phy.rings.arms)}${goalRingHtml("trunk", phy.rings.trunk)}${goalRingHtml("legs", phy.rings.legs)}</div></div>` : "";
   const loss = ready && phy.loss ? `<div class="band"><div class="mono k">Fat loss</div><div class="rings goals">${goalRingHtml("mass", phy.loss.mass, "loss")}${goalRingHtml("body", phy.loss.body, "loss")}${goalRingHtml("visceral", phy.loss.visceral, "loss")}</div></div>` : "";
-  return `<div class="today"><div class="band leadband"><div class="mono k">Today</div><div class="rings lead">${ringHtml("Calories", food.calories, p.target_calories, "#3E97BC")}${ringHtml("Protein", food.protein, p.target_protein, "#4E7B53")}${ringHtml("Water", ounces, hydrationTarget(p.target_hydration_oz), "#1B948C", true)}</div></div>
+  const bench = state.v3 && state.v3.bench;
+  const best = bench && bench.best ? String(Math.round(bench.best.load)) : "-";
+  const benchSub = !bench || !bench.best ? "no bench yet" : bench.hit ? "225 is in" : `${bench.remaining} lb to go`;
+  const proj = state.v3 && state.v3.projection;
+  const finishMid = proj && proj.ready ? shortClock(proj.seconds) : "-";
+  const finishColor = proj && proj.delta_seconds > 30 ? "#C9962B" : "#4E7B53";
+  const finishPct = proj && proj.ready ? (proj.goal_seconds ? Math.max(0, Math.min(1, proj.goal_seconds / proj.seconds)) : 1) : 0;
+  const race = `<div class="rings goals pair">${insideRing("Bench", best, benchSub, bench ? bench.pct / 100 : 0, "#3E97BC", { button: true, id: "openBench", label: "Bench progress" })}${insideRing("70.3", finishMid, finishSub(proj), finishPct, finishColor, { button: true, id: "openFinish", label: "70.3 finish estimate" })}</div>`;
+  return `<div class="today"><div class="band leadband"><div class="mono k">Today</div><div class="rings lead">${foodDial("Calories", food.calories, p.target_calories, "#3E97BC")}${foodDial("Protein", food.protein, p.target_protein, "#4E7B53")}${foodDial("Water", ounces, hydrationTarget(p.target_hydration_oz), "#1B948C", true)}</div></div>
     <div class="acts mealacts"><button type="button" class="act go" id="openLog">Log meal</button><button type="button" class="act" id="openTrain">Train</button></div>
     <div class="weightsec">${quiet}<p class="wline">${weightText}</p></div>
     ${muscle}${loss}
+    ${race}
     <div class="weighrow"><button type="button" class="btn ghost" id="openWeigh">Weigh in</button>${scan}</div></div>`;
 }
 function scanField(key, label) {
@@ -1701,11 +1831,8 @@ function renderToday() {
   const food = dayFood(date);
   const ounces = state.hydrationByDate ? state.hydrationByDate[date] : null;
   const hint = latest ? "" : (p.start_bodyweight != null && p.start_bodyweight !== "" ? `<p class="small">No weigh-in yet. Current weight is the start weight until you save one.</p>` : "");
-  const carbs = p.target_carbs != null && p.target_carbs !== "" ? `Carbs ${fmtFood(food.carbs)} / ${fmtFood(p.target_carbs)} g` : "";
-  const fatLine = p.target_fat != null && p.target_fat !== "" ? `Fat ${fmtFood(food.fat)} / ${fmtFood(p.target_fat)} g` : "";
   const phy = state.physique;
   el.innerHTML = `<div class="instrument">${todayStack(phy, p, food, ounces, prog)}
-    ${carbs || fatLine ? `<p class="quiet">${[carbs, fatLine].filter(Boolean).join("  ")}</p>` : ""}
     <div id="waterSheet" class="cover" hidden>
       <div class="coverbar"><button type="button" id="closeWater">Close</button><span class="mono">Water</span></div>
       <div class="coverbody"><div class="weighline"><input class="n" id="waterOz" type="number" min="0" step="1" inputmode="decimal" value="${ounces == null ? "" : ounces}" aria-label="Water ounces"><button type="button" class="btn rust" id="saveWater">Save</button></div>
@@ -1735,6 +1862,8 @@ function renderToday() {
   $("saveWeigh").onclick = saveWeigh;
   $("openLog").onclick = () => { openMeal(); renderFood(); };
   $("openTrain").onclick = () => showPane("Train");
+  if ($("openBench")) $("openBench").onclick = openBenchSheet;
+  if ($("openFinish")) $("openFinish").onclick = openFinishSheet;
   document.querySelectorAll(".ring.goal[data-seg]").forEach(b => b.onclick = () => openSeg(b.dataset.seg));
   document.querySelectorAll(".ring.goal[data-loss]").forEach(b => b.onclick = () => b.dataset.loss === "mass" ? openFat() : openLoss(b.dataset.loss));
   if ($("openScan")) $("openScan").onclick = openScanSheet;
@@ -2096,32 +2225,383 @@ async function loadHome() {
     state.hydrationByDate[d.nutrition_date] = d.hydration_today ? d.hydration_today.ounces : null;
     state.weighByDate[d.nutrition_date] = d.weigh_in_today ? d.weigh_in_today.pounds : null;
   }
+  state.v3 = d.v3 || null;
+  state.dashboardCache = d.dashboard;
   renderToday();
+  state.userEmail = d.user.email;
   $("who").textContent = d.user.email; $("btnOut").style.display = "inline-block"; $("btnGoals").style.display = "inline-block";
-  $("dash").innerHTML = dashHtml(d.dashboard);
-  $("days").innerHTML = Object.keys(DAYS).map(k => `<div class="day" role="button" tabindex="0" data-day="${k}"><div class="n serif">${k}</div><div class="l">${DAYS[k]}</div></div>`).join("");
-  document.querySelectorAll(".day").forEach(el => {
-    const go = () => openDay(Number(el.dataset.day));
-    el.onclick = go;
-    el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
-  });
+  renderTrain();
   $("deloadBanner").innerHTML = d.deload.recommended ? `<div class="banner"><span class="mono">Deload recommended</span><p>${d.deload.reasons.join(". ")}. For one week: primary lifts about 90 percent, working sets cut by a third, accessories cut in half, nothing to failure. Tick "deload" when you start a session to apply it. Your call.</p></div>` : "";
   $("board").innerHTML = d.cards.map(cardHtml).join("") || `<div class="small">No goals set yet. Tap Goals.</div>`;
   renderFood();
   loadCal().catch(()=>{ $("cal").innerHTML = `<div class="small">Calendar unavailable.</div>`; });
   loadHistory().catch(()=>{ if ($("monthList")) $("monthList").innerHTML = `<div class="small">History unavailable.</div>`; });
   if (d.last_bodyweight) $("bw").value = d.last_bodyweight;
-  if (d.open_session && !state.leftSession) { await openDay(d.open_session.workout_day); return; }
-  show("sHome"); say("Ready");
+  if (d.open_session && !state.leftSession) {
+    if (d.open_session.split_key) { await resumeSplit(d.open_session.split_key); return; }
+    if (d.open_session.modality === "cardio" && d.open_session.sport) { await resumeCardio(d.open_session.sport); return; }
+    await openDay(d.open_session.workout_day); return;
+  }
+  show("sHome");
+  maybeShowMoment();
+  say("Ready");
 }
+
+const SPLIT_CYCLE = ["push_a", "pull_a", "legs_a", "push_b", "pull_b", "legs_b"];
+function capWord(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ""; }
+function volumeHtml(weeks) {
+  if (!weeks || !weeks.length) return "";
+  const full = (w) => `<div class="vol"><div class="mono">${esc(w.label)}</div><div class="vgrid"><div><span>Swim</span><b>${w.swim.hours} h · ${w.swim.yards} yd</b></div><div><span>Bike</span><b>${w.bike.hours} h · ${w.bike.miles} mi</b></div><div><span>Run</span><b>${w.run.hours} h · ${w.run.miles} mi</b></div><div><span>Lifting</span><b>${w.lift.sessions} · ${fmtFood(w.lift.volume)} lb</b></div></div></div>`;
+  const rest = weeks.slice(1, 4).map((w) => `<div class="vol"><div class="mono">${esc(w.label)}</div><div class="planline">Swim ${w.swim.hours} h · Bike ${w.bike.hours} h · Run ${w.run.hours} h · Lift ${w.lift.sessions}</div></div>`).join("");
+  return `<section aria-label="Weekly volume">${full(weeks[0])}${rest}</section>`;
+}
+function renderTrain() {
+  const v3 = state.v3;
+  if (state.previewPlan || (v3 && v3.active)) { renderWeek(); return; }
+  renderUpperDays();
+}
+function renderUpperDays() {
+  $("dash").style.display = "";
+  $("dash").innerHTML = dashHtml(state.dashboardCache || {});
+  const bench = state.v3 && state.v3.bench;
+  const line = bench && bench.best ? `Bench ${Math.round(bench.best.load)}. ${bench.hit ? "225 is in." : bench.remaining + " lb to 225."}` : "Bench. Log a working set to see the path to 225.";
+  $("days").innerHTML = Object.keys(DAYS).map(k => `<div class="day" role="button" tabindex="0" data-day="${k}"><div class="n serif">${k}</div><div class="l">${DAYS[k]}</div></div>`).join("") + `<p class="planline">${line}</p><button type="button" class="btn ghost" id="previewPlan">Preview the 70.3 week</button>`;
+  $("days").querySelectorAll(".day").forEach(el => {
+    const go = () => openDay(Number(el.dataset.day));
+    el.onclick = go;
+    el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+  });
+  $("previewPlan").onclick = () => { state.previewPlan = true; state.weekShift = 0; renderTrain(); };
+}
+function currentWeekIndex() {
+  const weeks = state.v3?.plan?.weeks || [];
+  const today = chicagoToday();
+  const found = weeks.findIndex((week) => (week.days || []).some((day) => day.date === today));
+  return found < 0 ? 0 : found;
+}
+function renderWeek() {
+  const weeks = state.v3?.plan?.weeks || [];
+  if (!weeks.length) { $("days").innerHTML = `<p class="planline">The week appears once a start date is set.</p>`; return; }
+  const idx = Math.max(0, Math.min(weeks.length - 1, currentWeekIndex() + (state.weekShift || 0)));
+  const week = weeks[idx];
+  const today = chicagoToday();
+  const preview = !(state.v3 && state.v3.active);
+  $("dash").style.display = "none";
+  const rows = week.days.map((day) => {
+    const title = day.race ? "Muncie 70.3" : [day.lift_label, day.cardio_title].filter(Boolean).join(" · ") || "Rest";
+    const cls = ["day", day.date === today ? "today" : ""].filter(Boolean).join(" ");
+    return `<div class="${cls}" role="button" tabindex="0" data-date="${day.date}"><div class="n wd">${day.weekday}</div><div class="l">${esc(title)}${day.before ? "<small>Before the start</small>" : ""}</div></div>`;
+  }).join("");
+  const prep = preview ? `<button type="button" class="btn ghost" id="closePreview">Back to the bench block</button><button type="button" class="btn rust" id="startPrep">Start 70.3 prep</button>` : "";
+  $("days").innerHTML = `<div class="weekhead"><button type="button" id="weekPrev" aria-label="Previous week">Prev</button><div><div class="mono">Week ${week.week} · ${capWord(week.phase)}</div><div class="planline">${preview ? "Preview. Prep has not started." : "Muncie · Jul 10, 2027"}</div></div><button type="button" id="weekNext" aria-label="Next week">Next</button></div>${rows}${prep}`;
+  $("weekPrev").onclick = () => { state.weekShift = (state.weekShift || 0) - 1; renderWeek(); };
+  $("weekNext").onclick = () => { state.weekShift = (state.weekShift || 0) + 1; renderWeek(); };
+  $("days").querySelectorAll(".day").forEach((el) => el.onclick = () => openPlanDate(el.dataset.date));
+  if ($("closePreview")) $("closePreview").onclick = () => { state.previewPlan = false; renderTrain(); };
+  if ($("startPrep")) $("startPrep").onclick = () => switchPhase("ironman");
+}
+function planDay(date) {
+  const weeks = state.v3?.plan?.weeks || [];
+  for (const week of weeks) {
+    const day = (week.days || []).find((row) => row.date === date);
+    if (day) return { week, day };
+  }
+  return null;
+}
+function openPlanDate(date) {
+  const found = planDay(date);
+  if (!found || found.day.before) return;
+  if (!(state.v3 && state.v3.active)) { state.previewPlan = true; return; }
+  if (found.day.race) { openRaceDay(); return; }
+  state.planDay = found.day;
+  state.planPhase = found.week.phase;
+  state.block = "choose";
+  showChoice();
+}
+function showChoice() {
+  const day = state.planDay;
+  const bits = [day && day.lift_label, day && day.cardio_title].filter(Boolean);
+  const line = !day || day.off || !bits.length ? "Today is open. Pick lifting or cardio." : `Today is ${bits.join(" and ")}.`;
+  $("v3Start").hidden = false;
+  $("startBox").style.display = "none";
+  $("wTitle").textContent = "Today";
+  $("wDayLabel").textContent = day ? day.weekday : "";
+  $("v3Start").innerHTML = `<p class="planline">${esc(line)}</p><div class="choice"><button type="button" data-pick="lift">Lifting</button><button type="button" data-pick="cardio">Cardio</button></div><div id="pickNext"></div>`;
+  $("exList").innerHTML = "";
+  $("readyBox").innerHTML = "";
+  document.body.classList.remove("focus");
+  $("v3Start").querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => b.dataset.pick === "lift" ? showLiftPick(day && day.lift || state.v3?.suggestion?.lift || "push_a") : showSportPick());
+  show("sWork");
+}
+async function showLiftPick(key) {
+  say("Loading");
+  const on = state.planDay?.date || chicagoToday();
+  const d = await api(`/train-next?split=${encodeURIComponent(key)}&on=${on}`);
+  state.liftDraft = d;
+  const host = $("pickNext");
+  if (!host) return;
+  host.innerHTML = `<p class="planline">${esc(d.split.label)}. ${d.exercises.length} lifts. Sets and reps can move once you start.</p><div class="liftlist">${d.exercises.map((ex) => esc(ex.name)).join("<br>")}</div><div class="rxrow"><button type="button" class="btn ghost" id="otherSplit">Other day</button><button type="button" class="btn rust" id="beginLift">Start</button></div>`;
+  $("otherSplit").onclick = () => {
+    const i = SPLIT_CYCLE.indexOf(d.split.key);
+    showLiftPick(SPLIT_CYCLE[(i + 1) % SPLIT_CYCLE.length]);
+  };
+  $("beginLift").onclick = () => beginLift(d.split.key);
+  say("Ready");
+}
+function showSportPick() {
+  const suggested = state.planDay && state.planDay.cardio;
+  const host = $("pickNext");
+  host.innerHTML = `<div class="sportpick">${[["swim","Swim"],["bike","Bike"],["run","Run"],["brick","Brick"]].map(([k, label]) => `<button type="button" data-sport="${k}" class="${suggested === k ? "on" : ""}">${label}</button>`).join("")}</div>`;
+  host.querySelectorAll("[data-sport]").forEach((b) => b.onclick = () => showCardioPreview(b.dataset.sport, b.dataset.sport === suggested ? state.planDay.cardio_key : ""));
+}
+async function showCardioPreview(sport, key) {
+  say("Loading");
+  const on = state.planDay?.date || chicagoToday();
+  const q = `/train-next?sport=${encodeURIComponent(sport)}&on=${on}${key ? "&key=" + encodeURIComponent(key) : ""}`;
+  const d = await api(q);
+  state.cardioDraft = d;
+  const p = d.prescription || { title: capWord(sport), minutes: 30, detail: "" };
+  $("pickNext").innerHTML = `<div class="kicker">${esc(p.title)}</div><p class="planline">${p.minutes} min. ${esc(p.detail)}</p><button type="button" class="btn rust" id="beginCardio">Start</button>`;
+  $("beginCardio").onclick = () => beginCardio(sport, p.key);
+  say("Ready");
+}
+async function beginLift(key) {
+  say("Starting");
+  const bw = state.latestWeighIn?.pounds || $("bw").value || "";
+  await post({ action: "start", split: key, bodyweight: bw });
+  await resumeSplit(key);
+}
+async function resumeSplit(key) {
+  const on = state.planDay?.date || chicagoToday();
+  const d = await api(`/train-next?split=${encodeURIComponent(key)}&on=${on}`);
+  state.block = "v3";
+  state.focusAt = 0;
+  state.session = d.open_session;
+  state.exercises = d.exercises;
+  state.suggestions = d.suggestions;
+  state.prehab = d.prehab;
+  state.readiness = d.readiness;
+  state.logged = d.logged || [];
+  state.swapOpen = null;
+  state.leftSession = false;
+  $("v3Start").hidden = true;
+  $("startBox").style.display = "none";
+  $("wDayLabel").textContent = d.split.label;
+  $("wTitle").textContent = d.split.label;
+  renderWork();
+  show("sWork");
+  say("Ready");
+}
+async function beginCardio(sport, key) {
+  say("Starting");
+  const bw = state.latestWeighIn?.pounds || "";
+  const started = await post({ action: "start", sport, bodyweight: bw });
+  state.cardioSession = started.session_id;
+  await resumeCardio(sport, key);
+}
+async function resumeCardio(sport, key) {
+  const on = state.planDay?.date || chicagoToday();
+  const q = `/train-next?sport=${encodeURIComponent(sport)}&on=${on}${key ? "&key=" + encodeURIComponent(key) : ""}`;
+  const d = await api(q);
+  state.block = "cardio";
+  state.cardioDraft = d;
+  state.session = d.open_session || { id: state.cardioSession, prehab_done: false };
+  state.focusAt = 0;
+  state.exercises = [];
+  state.suggestions = [];
+  state.prehab = { title: "WARM-UP", joints: [], items: (d.prescription && d.prescription.warm) || [] };
+  state.logged = [];
+  $("v3Start").hidden = true;
+  $("startBox").style.display = "none";
+  $("wTitle").textContent = d.prescription ? d.prescription.title : capWord(sport);
+  $("wDayLabel").textContent = capWord(sport);
+  renderCardio(d.prescription);
+  show("sWork");
+  say("Ready");
+}
+function renderCardio(p) {
+  const rx = p || { sport: "bike", title: "Bike", minutes: 45, detail: "", warm: [], blocks: null, inputs: ["duration"] };
+  state.cardioForm = state.cardioForm || {};
+  if (rx.blocks) {
+    state.cardioForm.blocks = rx.blocks.map((block) => ({ sport: block.sport, minutes: block.minutes, distance_mi: "", distance_yd: "", avg_hr: "", rpe: "" }));
+  } else if (!state.cardioForm.minutes) state.cardioForm.minutes = rx.minutes;
+  const warm = state.prehab ? warmCard(state.prehab, state.session || {}) : "";
+  const cards = rx.blocks ? rx.blocks.map((block, i) => cardioBlock(block, i, i === rx.blocks.length - 1)).join("") : cardioBlock(rx, 0, true);
+  $("exList").innerHTML = warm + cards;
+  $("readyBox").innerHTML = "";
+  $("finishBtn").style.display = "none";
+  wire();
+  applyFocus();
+}
+function cardioBlock(block, index, last) {
+  const sport = block.sport || "bike";
+  const form = (state.cardioForm.blocks && state.cardioForm.blocks[index]) || state.cardioForm;
+  const dist = sport === "swim" ? stepperHtml("distance_yd", "Yards", form.distance_yd || 0, 25) : stepperHtml("distance_mi", "Miles", form.distance_mi || 0, 0.1);
+  const power = sport === "bike" ? stepperHtml("avg_power", "Watts", form.avg_power || 0, 1) : "";
+  return `<div class="ex deck" data-deck="cardio" data-block="${index}"><div class="deckcard"><div class="kicker">${esc(capWord(sport))}</div><div class="nm">${esc(block.title || capWord(sport))}</div><p class="planline wide">${block.detail ? esc(block.detail) : (block.minutes ? block.minutes + " min in the plan." : "")}</p><div class="cardiofields">${stepperHtml("minutes", "Minutes", form.minutes || block.minutes || 0, 1)}${dist}${power}${stepperHtml("avg_hr", "Heart rate", form.avg_hr || 0, 1)}<div class="lbl wide">RPE</div><div class="pills">${[1,2,3,4,5,6,7,8,9,10].map((n) => `<button type="button" data-crpe="${n}" class="${Number(form.rpe) === n ? "on" : ""}">${n}</button>`).join("")}</div><input class="notebox" data-cnote placeholder="Notes" aria-label="Notes">${last ? `<button type="button" class="btn rust" id="logCardio">Log</button>` : ""}</div></div></div>`;
+}
+function stepperHtml(field, label, value, step) {
+  const shown = field === "distance_mi" ? (Math.round(Number(value) * 10) / 10).toFixed(1) : String(Math.round(Number(value) || 0));
+  return `<div><div class="lbl">${label}</div><div class="dial"><button type="button" class="step" data-cstep="-${step}" data-cfield="${field}" aria-label="Decrease ${label}">-</button><button type="button" class="fig" data-cfig="${field}">${shown}</button><button type="button" class="step" data-cstep="${step}" data-cfield="${field}" aria-label="Increase ${label}">+</button></div></div>`;
+}
+function bumpCardio(btn) {
+  const card = btn.closest("[data-block]");
+  const index = card ? Number(card.dataset.block) : 0;
+  const field = btn.dataset.cfield;
+  const step = Number(btn.dataset.cstep);
+  const bucket = state.cardioForm.blocks ? state.cardioForm.blocks[index] : state.cardioForm;
+  const next = Math.max(0, Math.round(((Number(bucket[field]) || 0) + step) * 10) / 10);
+  bucket[field] = next;
+  const fig = card.querySelector(`[data-cfig="${field}"]`);
+  if (fig) fig.textContent = field === "distance_mi" ? next.toFixed(1) : String(Math.round(next));
+}
+async function logCardio() {
+  const rx = state.cardioDraft && state.cardioDraft.prescription;
+  if (!rx) return;
+  const note = (document.querySelector("[data-cnote]") || {}).value || "";
+  let body;
+  if (rx.blocks) {
+    body = { action: "cardio", sport: "brick", planned_key: rx.key, session_id: state.session && state.session.id, log_date: chicagoToday(), notes: note, blocks: (state.cardioForm.blocks || []).map((block) => ({ sport: block.sport, duration_sec: Math.round((Number(block.minutes) || 0) * 60), distance_mi: block.sport === "swim" ? null : (block.distance_mi || null), distance_yd: block.sport === "swim" ? (block.distance_yd || null) : null, avg_hr: block.avg_hr || null, rpe: block.rpe || null })) };
+  } else {
+    const f = state.cardioForm;
+    body = { action: "cardio", sport: rx.sport, planned_key: rx.key, session_id: state.session && state.session.id, log_date: chicagoToday(), notes: note, duration_sec: Math.round((Number(f.minutes) || 0) * 60), distance_mi: rx.sport === "swim" ? null : (f.distance_mi || null), distance_yd: rx.sport === "swim" ? (f.distance_yd || null) : null, avg_power: f.avg_power || null, avg_hr: f.avg_hr || null, rpe: f.rpe || null };
+  }
+  say("Saving");
+  try {
+    await post(body);
+    state.cardioForm = {};
+    state.session = null;
+    state.block = null;
+    $("readout").innerHTML = `<span class="serif">${esc(rx.title)} logged.</span>The 70.3 estimate updates from this.`;
+    $("nextList").innerHTML = "";
+    show("sDone");
+    say("Ready");
+    loadHome().catch(() => {});
+  } catch (e) { say(e.message); }
+}
+function openRaceDay() {
+  $("v3Start").hidden = false;
+  $("startBox").style.display = "none";
+  $("wTitle").textContent = "Muncie";
+  $("wDayLabel").textContent = "Jul 10";
+  $("v3Start").innerHTML = `<p class="planline">Ironman 70.3. 1.2 mile swim, 56 mile bike, 13.1 mile run. The estimate on Today is not a promise.</p>`;
+  $("exList").innerHTML = "";
+  show("sWork");
+}
+function openBenchSheet() {
+  const bench = state.v3 && state.v3.bench;
+  const best = bench && bench.best ? `${Math.round(bench.best.load)} lb x ${bench.best.reps}` : "No working set yet";
+  const left = bench && !bench.hit && bench.best ? `${bench.remaining} lb to 225.` : bench && bench.hit ? "225 is in." : "";
+  openInfo("Bench", `<p class="planline">${esc(best)}. ${left} A completed bench press set at 225 lb, at least one rep, opens 70.3 prep.</p><button type="button" class="btn ghost" id="prepFromBench">Start 70.3 prep now</button>`);
+  const btn = $("prepFromBench");
+  if (btn) btn.onclick = () => { closeInfo(); switchPhase("ironman"); };
+}
+function openFinishSheet() {
+  const p = state.v3 && state.v3.projection;
+  const part = (name, row) => row ? `<div class="vol"><div class="mono">${name}</div><div class="planline">${row.clock}${row.note ? " · " + esc(row.note) : ""}</div></div>` : "";
+  const goal = p && p.goal_seconds ? p.goal_seconds : 5.5 * 3600;
+  const hours = Math.floor(goal / 3600);
+  const mins = Math.round((goal % 3600) / 60);
+  const body = p ? `${part("Swim", p.parts.swim)}${part("T1", p.parts.t1)}${part("Bike", p.parts.bike)}${part("T2", p.parts.t2)}${part("Run", p.parts.run)}<p class="planline">${esc(p.detail)}</p>` : `<p class="planline">Log a swim, a bike, and a run. The finish time is an estimate, and it stays blank until all three are in.</p>`;
+  openInfo("70.3 estimate", `${body}<div class="rxrow"><button type="button" class="btn ghost" id="goalHMinus">-</button><span id="goalH">${hours} h</span><button type="button" class="btn ghost" id="goalHPlus">+</button><button type="button" class="btn ghost" id="goalMMinus">-</button><span id="goalM">${mins} min</span><button type="button" class="btn ghost" id="goalMPlus">+</button></div><button type="button" class="btn rust" id="saveGoal703">Save goal</button>`);
+  let h = hours, m = mins;
+  const paint = () => { $("goalH").textContent = h + " h"; $("goalM").textContent = m + " min"; };
+  $("goalHMinus").onclick = () => { h = Math.max(1, h - 1); paint(); };
+  $("goalHPlus").onclick = () => { h = Math.min(12, h + 1); paint(); };
+  $("goalMMinus").onclick = () => { m = Math.max(0, m - 1); paint(); };
+  $("goalMPlus").onclick = () => { m = Math.min(59, m + 1); paint(); };
+  $("saveGoal703").onclick = async () => {
+    try {
+      await post({ action: "goal703", goal_703_seconds: h * 3600 + m * 60 });
+      closeInfo();
+      say("Goal saved");
+      loadHome().catch(() => {});
+    } catch (e) { say(e.message); }
+  };
+}
+function openInfo(title, html) {
+  let sheet = $("infoSheet");
+  if (!sheet) {
+    sheet = document.createElement("div");
+    sheet.id = "infoSheet";
+    sheet.className = "cover";
+    sheet.innerHTML = `<div class="sheethead"><button type="button" class="x" id="closeInfo" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button><span class="mono" id="infoTitle"></span><span></span></div><div class="coverbody" id="infoBody"></div>`;
+    document.body.appendChild(sheet);
+    sheet.onclick = (e) => { if (e.target === sheet) closeInfo(); };
+  }
+  $("infoTitle").textContent = title;
+  $("infoBody").innerHTML = html;
+  $("closeInfo").onclick = closeInfo;
+  sheet.hidden = false;
+  document.body.classList.add("sheet-open");
+}
+function closeInfo() {
+  if ($("infoSheet")) $("infoSheet").hidden = true;
+  document.body.classList.remove("sheet-open");
+}
+async function switchPhase(override) {
+  say("Saving");
+  try {
+    const d = await post({ action: "phase", override, date: chicagoToday() });
+    state.previewPlan = false;
+    if (override === "ironman") showPhaseMoment("manual", d.switched_on || chicagoToday());
+    await loadHome();
+  } catch (e) { say(e.message); }
+}
+function showPhaseMoment(kind, switchedOn) {
+  const key = "train_moment_" + (switchedOn || kind);
+  if (localStorage.getItem(key)) return;
+  state.momentKey = key;
+  if (kind === "bench") {
+    $("momentKicker").textContent = "Bench";
+    $("momentNum").hidden = false;
+    $("momentNum").textContent = "225";
+    $("momentLead").textContent = "The bench is in. Ironman 70.3 prep starts today.";
+    $("momentSub").textContent = "Muncie is July 10, 2027. The week is built from today.";
+  } else {
+    $("momentKicker").textContent = "70.3";
+    $("momentNum").hidden = false;
+    $("momentNum").textContent = "Prep";
+    $("momentLead").textContent = "70.3 prep starts today.";
+    $("momentSub").textContent = "The week runs back from July 10, 2027. The bench goal stays on Today until 225.";
+  }
+  $("phaseMoment").hidden = false;
+}
+function maybeShowMoment() {
+  const v3 = state.v3;
+  if (!v3 || v3.phase !== "ironman" || v3.source !== "bench" || !v3.switched_on) return;
+  showPhaseMoment("bench", v3.switched_on);
+}
+function noteBench(flag) {
+  if (!flag) return;
+  if (state.v3 && state.v3.source === "override" && state.v3.phase === "upper") { toast("225. The bench block stays on until you switch."); return; }
+  const on = chicagoToday();
+  if (state.v3) {
+    state.v3.active = true;
+    state.v3.phase = "ironman";
+    state.v3.source = "bench";
+    state.v3.switched_on = state.v3.switched_on || on;
+    if (state.v3.bench) { state.v3.bench.hit = true; state.v3.bench.remaining = 0; state.v3.bench.pct = 100; }
+  }
+  showPhaseMoment("bench", state.v3 && state.v3.switched_on || on);
+}
+$("momentGo").onclick = () => {
+  if (state.momentKey) localStorage.setItem(state.momentKey, "1");
+  $("phaseMoment").hidden = true;
+  showPane("Train");
+  loadHome().catch(() => {});
+};
 
 // ---------- workout ----------
 async function openDay(day) {
   say("Loading day " + day);
+  state.block = null;
+  $("v3Start").hidden = true;
+  $("startBox").style.display = "";
   const d = await api("/train-next?day=" + day);
   if (state.focusDay !== day) { state.focusDay = day; state.focusAt = 0; }
-  state = { ...state, day, session: d.open_session, exercises: d.exercises, suggestions: d.suggestions, prehab: d.prehab, readiness: d.readiness, deload: d.deload, logged: d.logged || [], leftSession: false, swapOpen: null };
-  $("wDayLabel").textContent = `Workout ${day} · ${DAYNAME[day]}`; $("wTitle").textContent = DAYS[day];
+  state = { ...state, day, session: d.open_session, exercises: d.exercises, suggestions: d.suggestions, prehab: d.prehab, readiness: d.readiness, deload: d.deload, logged: d.logged || [], leftSession: false, swapOpen: null, block: null };
+  $("wDayLabel").textContent = `Workout ${day} · ${DAYNAME[day] || ""}`; $("wTitle").textContent = DAYS[day] || ("Workout " + day);
   $("deloadOpt").innerHTML = d.deload.recommended ? `<label style="display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px"><input type="checkbox" id="deloadChk" style="width:22px;height:22px;margin:0">Apply the recommended deload today</label>` : "";
   renderWork(); show("sWork"); say("Ready");
 }
@@ -2194,13 +2674,36 @@ function exHtml(ex, sg, started) {
   return `<div class="ex"><div class="top"><div><div class="nm">${esc(name)}</div>${sg.swapped?`<div class="swapfrom">In place of ${esc(sg.swap_from || ex.name)}</div>`:""}</div><div>${light}${acts}</div></div>
     ${panel}
     <div class="lt"><div><div class="k">Last</div><div class="v">${last}</div></div><div><div class="k">Today</div><div class="v today" data-rx="${esc(rx)}">${rx}</div>${sg.heavy?`<div class="v">then ${sg.heavy.load} x ${sg.heavy.reps}</div>`:""}</div><button class="whyb" type="button">WHY?</button></div>
+    ${state.block === "v3" ? `<div class="rxrow"><button type="button" class="btn ghost" data-tune="sets" data-dir="-1" aria-label="Fewer sets">-</button><span>${sg.sets} sets</span><button type="button" class="btn ghost" data-tune="sets" data-dir="1" aria-label="More sets">+</button><button type="button" class="btn ghost" data-tune="reps" data-dir="-1" aria-label="Fewer reps">-</button><span>${fmt(sg.reps)} reps</span><button type="button" class="btn ghost" data-tune="reps" data-dir="1" aria-label="More reps">+</button></div>` : ""}
     ${sg.today?`<div class="todaynote">${sg.today}</div>`:""}
     <div class="why">${sg.why||""}${ex.note?` ${ex.note}`:""}${sg.heavy?` ${sg.heavy.note}`:""}${uni?" Weak side goes first. The strong side never exceeds the weak side's reps.":""}</div>
     <div class="sets"><div class="hd"><div></div><div>${bw?(pull?"Assist":""):"Load"}</div><div>${carry?"Seconds":"Reps"}</div><div>RIR</div><div>Pain</div></div>
     ${rows.join("")}${heavyRow}${benchRow}</div></div>`;
 }
 function painSel(started){ return `<select class="n pain" ${started?"":"disabled"}>${[0,1,2,3,4,5].map(n=>`<option value="${n}">${n}</option>`).join("")}</select>`; }
+function tuneRx(btn) {
+  captureSets();
+  const card = btn.closest(".ex");
+  const planned = Number(card.querySelector("[data-planned]")?.dataset.planned);
+  const exId = Number(card.querySelector(".set")?.dataset.ex);
+  const sg = state.suggestions.find((s) => (planned && (s.planned_exercise_id === planned || s.exercise_id === planned)) || (exId && (s.exercise_id === exId || s.planned_exercise_id === exId)));
+  if (!sg) return;
+  const dir = Number(btn.dataset.dir);
+  if (btn.dataset.tune === "sets") sg.sets = Math.max(1, Math.min(6, Number(sg.sets) + dir));
+  else sg.reps = Math.max(1, Math.min(30, Number(sg.reps) + dir));
+  renderWork();
+}
 function wire() {
+  document.querySelectorAll("[data-tune]").forEach((b) => b.onclick = () => tuneRx(b));
+  document.querySelectorAll("[data-crpe]").forEach((b) => b.onclick = () => {
+    const card = b.closest("[data-block]");
+    const index = card ? Number(card.dataset.block) : 0;
+    const bucket = state.cardioForm.blocks ? state.cardioForm.blocks[index] : state.cardioForm;
+    bucket.rpe = Number(b.dataset.crpe);
+    card.querySelectorAll("[data-crpe]").forEach((x) => x.classList.toggle("on", x === b));
+  });
+  const log = $("logCardio");
+  if (log) log.onclick = () => logCardio();
   document.querySelectorAll(".whyb").forEach(b => b.onclick = () => { const why = b.closest(".ex")?.querySelector(".why") || b.nextElementSibling; if (why) why.classList.toggle("on"); });
   document.querySelectorAll(".set").forEach(row => {
     row.querySelectorAll("input,select").forEach(el => {
@@ -2298,6 +2801,7 @@ async function writeSet(row) {
     const d = await post(item);
     if (d && d.id) row.dataset.id = String(d.id);
     if (d && d.logged_at) row.dataset.loggedAt = d.logged_at;
+    if (d && d.bench_unlocked) noteBench(true);
     if (row.classList.contains("checked")) rememberLogged(row);
     if (!row.dataset.buzzed) {
       row.dataset.buzzed = "1";
@@ -2358,6 +2862,10 @@ $("btnGoals").onclick = async () => {
   say("Loading goals");
   const p = state.profile || {};
   document.querySelector(".p-start_bodyweight").value = fmt(p.start_bodyweight); document.querySelector(".p-goal_bodyweight").value = fmt(p.goal_bodyweight); document.querySelector(".p-goal_date").value = fmt(p.goal_date);
+  const goalSec = Number(state.v3?.goal_seconds || p.goal_703_seconds || 0);
+  if ($("goal703h")) $("goal703h").value = goalSec ? String(Math.floor(goalSec / 3600)) : "";
+  if ($("goal703m")) $("goal703m").value = goalSec ? String(Math.round((goalSec % 3600) / 60)) : "";
+  if ($("ftpWatts")) $("ftpWatts").value = state.v3?.ftp_watts || p.ftp_watts || "";
   for (const k of ["target_calories","target_protein","target_carbs","target_fat","target_hydration_oz"]) { const el = document.querySelector(".p-"+k); if (el) el.value = fmt(p[k]); }
   $("goalList").innerHTML = state.exercises.map(ex => `<div class="ex" data-id="${ex.id}"><div class="nm">${ex.name}</div><div class="small">Workout ${ex.workout_day} · ${ex.kind}${ex.unilateral?" · per side":""} · ${ex.sets} x ${ex.rep_low}${ex.rep_high!==ex.rep_low?"-"+ex.rep_high:""}</div>
     <div class="goal-edit">
@@ -2383,9 +2891,113 @@ $("saveProfile").onclick = async () => {
     say("Saved");
   } catch (e) { say(e.message); }
 };
+$("phaseAuto").onclick = () => switchPhase(null);
+$("phaseUpper").onclick = () => switchPhase("upper");
+$("phaseIron").onclick = () => switchPhase("ironman");
+$("save703").onclick = async () => {
+  const h = Number($("goal703h").value);
+  const m = Number($("goal703m").value);
+  const ftp = $("ftpWatts").value;
+  const body = { action: "goal703" };
+  if ($("goal703h").value !== "" || $("goal703m").value !== "") body.goal_703_seconds = (Number.isFinite(h) ? h : 0) * 3600 + (Number.isFinite(m) ? m : 0) * 60;
+  body.ftp_watts = ftp === "" ? null : Number(ftp);
+  say("Saving");
+  try { await post(body); say("Saved"); loadHome().catch(() => {}); }
+  catch (e) { say(e.message); }
+};
 $("goalsBack").onclick = loadHome;
 
-if (token) loadHome().then(flushQueue).catch(()=>signOut());
+function bootShot(name) {
+  document.body.classList.add("in");
+  $("btnGoals").style.display = "inline-block";
+  $("btnOut").style.display = "inline-block";
+  const ring = (label, current, goal) => ({ ready: true, label, current, goal, pct: Math.round((current / goal) * 1000) / 10 });
+  state.profile = { target_calories: 2000, target_protein: 200, target_hydration_oz: 128, goal_bodyweight: 210, start_bodyweight: 246 };
+  state.latestWeighIn = { pounds: 248.6, log_date: chicagoToday() };
+  state.scansReady = true;
+  state.physique = {
+    ready: true, overall: 35.4, weight: { current: 248.6, goal: 210 },
+    rings: { arms: ring("Arms", 10.8, 11.8), trunk: ring("Trunk", 79.6, 80), legs: ring("Legs", 30.4, 30.6) },
+    loss: {
+      mass: { ready: true, label: "Fat mass", current: 66.8, goal: 25.2, pct: 18 },
+      body: { ready: true, label: "Body fat", current: 26.9, goal: 12, pct: 12 },
+      visceral: { ready: true, label: "Visceral", current: 12, goal: 6, pct: 8 },
+    },
+  };
+  state.v3 = {
+    active: name !== "today",
+    phase: name === "today" ? "upper" : "ironman",
+    source: "auto",
+    bench: { goal: 225, best: { load: 205, reps: 4, date: "2026-11-20" }, remaining: 20, pct: 91.1, hit: false },
+    projection: { ready: true, seconds: 5 * 3600 + 24 * 60, clock: "5:24:00", goal_seconds: 5.5 * 3600, delta_seconds: -360, delta_label: "6 min inside the goal", missing: [], detail: "Estimate. Swim uses recent pace over 1.2 miles. The bike is 72% of FTP on a flat course. The run is slower than threshold. Transitions are 4 minutes and 3 minutes.", parts: { swim: { clock: "42:14", note: "2:00 /100 yd" }, t1: { clock: "4:00", note: "Transition" }, bike: { clock: "2:45:00", note: "180 W, 72% of FTP" }, t2: { clock: "3:00", note: "Transition" }, run: { clock: "1:49:46", note: "8:24 /mi, slower than threshold" } } },
+  };
+  state.dashboardCache = { week: 12, weeks: 16, body: { start: 246, now: 248.6, goal: 210 }, bench: null, pullups: null, pushups: null, rdl: null, pain_today: null };
+  if (name === "today") {
+    renderToday();
+    showPane("Today");
+    requestAnimationFrame(() => {
+      const inst = document.querySelector("#paneToday .instrument");
+      const over = inst ? inst.scrollHeight - inst.clientHeight : -1;
+      document.title = over > 1 ? `SCROLL ${over}` : "FIT";
+    });
+    return;
+  }
+  if (name === "choice") {
+    state.planDay = { weekday: "Mon", lift_label: "Push A", cardio_title: "Easy swim", lift: "push_a", cardio: "swim", cardio_key: "swim_easy" };
+    showChoice();
+    return;
+  }
+  if (name === "push") {
+    state.block = "v3";
+    state.session = { id: 9, prehab_done: false, pain_before: {}, pain_after: {} };
+    state.prehab = { title: "PREP · SHOULDER", joints: ["shoulder"], items: ["Band pull-apart x 15", "Scapular push-up x 8", "Empty-bar bench x 10, smooth"] };
+    state.exercises = [{ id: 1, name: "Barbell Bench Press", kind: "primary", sets: 4, rep_low: 4, rep_high: 6, unilateral: false, note: "Four repeatable sets." }];
+    state.suggestions = [{ exercise_id: 1, planned_exercise_id: 1, name: "Barbell Bench Press", sets: 4, reps: 5, load: 205, status: "progress", light: "green", why: "Completed 4 x 4 with RIR. Up 5 lb.", last: { load: 200, reps: [4, 4, 4, 4], avg_rir: 2, max_pain: 0 }, options: [{ name: "Dumbbell Bench Press", note: "Same flat press." }, { name: "Machine Chest Press", note: "Same press, fixed path." }] }];
+    state.logged = [{ id: 3, exercise_id: 1, set_number: 1, side: null, set_kind: "work", load: 205, reps: 5, rir: 2, pain: 0 }];
+    state.focusAt = 1;
+    $("v3Start").hidden = true;
+    $("startBox").style.display = "none";
+    $("wTitle").textContent = "Push A";
+    $("wDayLabel").textContent = "Push A";
+    renderWork();
+    show("sWork");
+    return;
+  }
+  if (name === "bike") {
+    state.block = "cardio";
+    state.session = { id: 8, prehab_done: false, pain_before: {}, pain_after: {} };
+    state.prehab = { title: "WARM-UP", joints: [], items: ["8 min easy spin", "Check the bike, then start the work"] };
+    state.cardioForm = { minutes: 70, distance_mi: 18, avg_power: 168, avg_hr: 138, rpe: 4 };
+    const rx = { sport: "bike", key: "bike_endurance", title: "Steady bike", minutes: 70, detail: "Steady, conversational. About 150 to 175 watts. Trainer is fine.", warm: state.prehab.items };
+    state.cardioDraft = { prescription: rx };
+    $("v3Start").hidden = true;
+    $("startBox").style.display = "none";
+    $("wTitle").textContent = "Steady bike";
+    $("wDayLabel").textContent = "Bike";
+    renderCardio(rx);
+    state.focusAt = 1;
+    applyFocus();
+    show("sWork");
+    return;
+  }
+  if (name === "week") {
+    const today = chicagoToday();
+    const dt = new Date(today + "T00:00:00Z");
+    const delta = dt.getUTCDay() === 0 ? -6 : 1 - dt.getUTCDay();
+    const start = new Date(dt.getTime() + delta * 86400000);
+    const iso = (d) => d.toISOString().slice(0, 10);
+    const names = [["Mon", "Push A", "Easy swim"], ["Tue", null, "Steady bike"], ["Wed", "Pull A", "Easy run"], ["Thu", null, "Swim drills"], ["Fri", "Legs A", null], ["Sat", null, "Long bike"], ["Sun", null, "Long run"]];
+    const days = names.map((row, i) => ({ date: iso(new Date(start.getTime() + i * 86400000)), weekday: row[0], lift_label: row[1], cardio_title: row[2], before: false, race: false, off: !row[1] && !row[2] }));
+    state.v3.plan = { weeks: [{ week: 4, phase: "base", days }] };
+    state.v3.active = true;
+    state.weekShift = 0;
+    showPane("Train");
+    renderWeek();
+  }
+}
+const shotName = new URLSearchParams(location.search).get("shot");
+if (shotName) bootShot(shotName);
+else if (token) loadHome().then(flushQueue).catch(()=>signOut());
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/train/sw.js");
 </script>
 </body>
