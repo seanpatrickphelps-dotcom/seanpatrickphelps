@@ -40,6 +40,13 @@ test("a logged set opens an editor with a rust Save and a secondary Delete", () 
   assert.doesNotMatch(danger[0], /background:var\(--rust\)/);
 });
 
+test("the today line stays the prescription instead of listing logged sets", () => {
+  const fn = html.slice(html.indexOf("function syncToday"), html.indexOf("function spreadNextDefaults"));
+  assert.match(fn, /dataset\.rx/);
+  assert.doesNotMatch(fn, /join\(/);
+  assert.match(html, /body\.focus \.ex\.on \.lt \.v\.today\{[^}]*white-space:nowrap/);
+});
+
 test("the phone column is full width until the desktop breakpoint", () => {
   const main = html.match(/body\.in main\{[^}]*\}/);
   assert.ok(main, "main rule");
