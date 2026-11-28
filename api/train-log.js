@@ -8,7 +8,7 @@
 //   { action:"swap",   session_id, planned_exercise_id, replacement_name|null }  -> { suggestion }
 //   { action:"nutrition", date, calories, protein, carbs, fat }                  -> { nutrition }
 import { json, db, requireUser, ensureSeeded, suggest, historyByExercise, readiness, sessionStats, buildSlotSuggestion, substitutionOptions, normalizeName, replacementKind, cleanMacro, migrationError, saveSetRow, editSetPatch, setGroupQuery, renumberPlan, publicSet, chicagoDate } from "../lib/train.js";
-import { benchUnlockFromSet, cleanCardio, splitByKey, workoutDayFor, matchSplit, v3MigrationMessage } from "../lib/train-v3.js";
+import { benchUnlockFromSet, cleanCardio, splitByKey, workoutDayFor, matchSplit, v3MigrationMessage, adaptSplit, playbookSwap, namesForSplit } from "../lib/train-v3.js";
 import { PERSONA, VOICE } from "../lib/coach-kb.js";
 
 export default async function handler(req, res) {
@@ -199,8 +199,8 @@ export default async function handler(req, res) {
       if (!sess) return json(res, 403, { error: "Not your session." });
       if (sess.finished) return json(res, 400, { error: "This session is already finished." });
       const planned = (await db(`exercises?id=eq.${pid}&user_id=eq.${uid}&select=*`))[0];
-      const onSplit = sess.split_key ? splitByKey(sess.split_key) : null;
-      const onThisSplit = onSplit && onSplit.exercises.some((ex) => normalizeName(ex.name) === normalizeName(planned?.name));
+      const onSplit = sess.split_key ? namesForSplit(sess.split_key) : null;
+      const onThisSplit = onSplit && onSplit.has(normalizeName(planned?.name));
       if (!planned || (onSplit ? !onThisSplit : planned.is_library || Number(planned.workout_day) !== Number(sess.workout_day))) return json(res, 400, { error: "That exercise is not on this session." });
       const undo = b.replacement_name == null || String(b.replacement_name).trim() === "";
       try {
@@ -209,8 +209,10 @@ export default async function handler(req, res) {
           const suggestion = await slotSuggestion(uid, sess, planned, null);
           return json(res, 200, { ok: true, suggestion });
         }
-        const option = substitutionOptions(planned.name).options.find((o) => normalizeName(o.name) === normalizeName(b.replacement_name));
-        if (!option) return json(res, 400, { error: substitutionOptions(planned.name).note || "That is not a substitute for this exercise." });
+        const book = playbookSwap(planned.name);
+        const generic = substitutionOptions(planned.name);
+        const option = [...book.options, ...generic.options].find((o) => normalizeName(o.name) === normalizeName(b.replacement_name));
+        if (!option) return json(res, 400, { error: generic.note || book.note || "That is not a substitute for this exercise." });
         const repl = await ensureReplacement(uid, planned, option);
         if (repl.id === planned.id) return json(res, 400, { error: "That is already the planned exercise." });
         const existing = await db(`session_swaps?user_id=eq.${uid}&session_id=eq.${sid}&planned_exercise_id=eq.${pid}&select=id`);
@@ -238,6 +240,14 @@ export default async function handler(req, res) {
 }
 
 const num = (v) => (v === "" || v == null ? null : Number(v));
+function ringsFrom(body) {
+  const rings = {};
+  for (const key of ["arms", "trunk", "legs"]) {
+    const n = Number(body?.[key]);
+    if (Number.isFinite(n)) rings[key] = { ready: true, pct: n };
+  }
+  return rings;
+}
 async function own(uid, sid) { return (await db(`sessions?id=eq.${Number(sid)}&user_id=eq.${uid}&select=id`)).length > 0; }
 
 async function benchJustUnlocked(uid, row) {
@@ -271,7 +281,8 @@ async function startV3(res, uid, b) {
       const row = await db("sessions", { method: "POST", body: { user_id: uid, workout_day: workoutDay, ...body } });
       sid = row[0].id;
     }
-    const exercises = split ? await ensureSplitExercises(uid, split) : [];
+    const adapted = split ? adaptSplit(split, { weekIndex: Math.max(0, Number(b.week) || 0), rings: ringsFrom(b) }) : null;
+    const exercises = adapted ? await ensureSplitExercises(uid, adapted) : [];
     return json(res, 200, { session_id: sid, resumed: !!open.length, readiness: readiness(patch.sleep, patch.energy, patch.soreness), exercises });
   } catch (e) {
     const msg = v3MigrationMessage(e);

@@ -7,7 +7,7 @@ import {
   buildPlan, weekOn, dayOn, nextSplitKey, cardioPrescription, progressStrength,
   estimate703, bikeSpeedMps, inferFtp, cleanCardio, weekVolume, recentWeeks, assembleV3,
   flattenCardio, SPLITS, BENCH_GOAL, RACE_DATE, RACE_FTP_FRACTION, T1_SEC, T2_SEC, SWIM_YD, BIKE_MI, RUN_MI,
-  V3_MIGRATION,
+  V3_MIGRATION, adaptSplit, playbookSwap, laggingRegion,
 } from "../lib/train-v3.js";
 
 function work(load, reps, extra = {}) {
@@ -114,18 +114,48 @@ test("normal weeks keep at least three lifts, and race week does not", () => {
   assert.ok(raceWeek.days.filter((day) => day.lift).length < 3);
 });
 
-test("Push A is the bench session, and a missed split still rotates", () => {
+test("the six days are the playbook block, with warm-ups and road swaps", () => {
   const push = SPLITS.push_a;
   assert.equal(push.exercises[0].name, "Barbell Bench Press");
   assert.equal(push.exercises[0].kind, "primary");
-  assert.ok(push.warm.length >= 1);
-  for (const key of ["push_a", "push_b", "pull_a", "pull_b", "legs_a", "legs_b"]) {
-    assert.ok(SPLITS[key].exercises.length >= 4, key);
-  }
+  assert.equal(push.exercises[0].scheme, "4 x 10, 8, 6, 6");
+  assert.match(push.warm[0], /Band pull-aparts/);
+  assert.match(push.finisher, /Push-up burnout/);
+  assert.equal(push.exercises.length, 6);
+  assert.equal(SPLITS.pull_a.exercises[0].name, "Deadlift");
+  assert.equal(SPLITS.legs_a.exercises[0].name, "Back Squat");
+  assert.equal(SPLITS.push_b.exercises[0].name, "Standing Overhead Press");
+  assert.equal(SPLITS.pull_b.exercises[0].name, "Barbell Row");
+  assert.equal(SPLITS.legs_b.exercises[0].name, "Romanian Deadlift");
   assert.equal(SPLITS.legs_b.exercises.some((ex) => ex.name === "Bulgarian Split Squat"), true);
+  const road = playbookSwap("Barbell Bench Press").options.map((o) => o.name);
+  assert.ok(road.includes("Dumbbell Floor Press"));
+  assert.ok(road.includes("Deep Push-Up"));
   assert.equal(nextSplitKey([]), "push_a");
   assert.equal(nextSplitKey(["legs_a", "push_a"]), "push_b");
   assert.equal(nextSplitKey(["legs_b"]), "push_a");
+});
+
+test("a lagging scan region moves one accessory, and variations rotate without touching the anchor", () => {
+  const seed = adaptSplit(SPLITS.push_a, { weekIndex: 0 });
+  assert.equal(seed.exercises.map((ex) => ex.name).join("|"), SPLITS.push_a.exercises.map((ex) => ex.name).join("|"));
+  const arms = adaptSplit(SPLITS.push_a, { weekIndex: 0, rings: { arms: { ready: true, pct: 20 }, trunk: { ready: true, pct: 80 }, legs: { ready: true, pct: 70 } } });
+  assert.equal(arms.lag, "arms");
+  assert.equal(arms.exercises[0].name, "Barbell Bench Press");
+  assert.equal(arms.exercises.find((ex) => ex.name === "Close-Grip Bench Press") != null, true);
+  assert.equal(arms.exercises.some((ex) => ex.name === "Cable Fly"), false);
+  const later = adaptSplit(SPLITS.push_a, { weekIndex: 4 });
+  assert.equal(later.exercises.find((ex) => ex.name === "Dumbbell Fly") != null, true);
+  assert.equal(laggingRegion({ arms: { pct: 40 }, trunk: { pct: 44 }, legs: { pct: 42 } }), null);
+});
+
+test("an easy session adds a set instead of jumping the weight", () => {
+  const ex = { id: 1, name: "Barbell Bench Press", kind: "primary", sets: 4, rep_low: 6, rep_high: 10, increment: 5, start_load: 185 };
+  const easy = [{ session_date: "2027-03-01", sets: [work(185, 6, { rir: 3 }), work(185, 6, { rir: 3 }), work(185, 6, { rir: 3 }), work(185, 6, { rir: 3 })] }];
+  const out = progressStrength(ex, easy, { phase: "build" });
+  assert.equal(out.load, 185);
+  assert.equal(out.sets, 5);
+  assert.equal(out.status, "sets");
 });
 
 test("a bike prescription names the inputs and the watts when FTP is known", () => {

@@ -2,7 +2,7 @@
 // GET /api/train-next?board=1 -> dashboard and trend scoreboard for every exercise with a goal
 // Header: Authorization: Bearer <access_token>
 import { json, db, requireUser, ensureSeeded, scoreboard, deloadCheck, historyByExercise, readiness, sessionStats, PREHAB, buildSlotSuggestion, migrationError, targetsOf, schemaMissing, chicagoDate, weightProgress, profilePatchForSean, shouldSeedWeighIn, seanWeightDefaults, liftingDaysFromSets, summarizeLiftingMonths, physiqueView, substitutionOptions } from "../lib/train.js";
-import { assembleV3, splitByKey, splitByDay, sportByDay, matchSplit, progressStrength, cardioPrescription, dayOn, recentWeeks, addDays, mondayOf, v3MigrationMessage } from "../lib/train-v3.js";
+import { assembleV3, splitByKey, splitByDay, sportByDay, matchSplit, progressStrength, cardioPrescription, dayOn, recentWeeks, addDays, mondayOf, v3MigrationMessage, adaptSplit, playbookSwap } from "../lib/train-v3.js";
 
 // Consecutive planned sessions finished without missing two in a row (Rule 07: never miss twice).
 function streakOf(sessions) {
@@ -151,7 +151,7 @@ export default async function handler(req, res) {
     if (split || sport) {
       const bodyLb = lastBw ?? profile?.start_bodyweight ?? null;
       const v3 = await loadV3(uid, all, sets, profile, bodyLb);
-      return json(res, 200, v3Session({ all, sets, hist, sessions, strengthBench, split, sport, on: String(req.query.on || today), key: req.query.key ? String(req.query.key) : "", v3, profile }));
+      return json(res, 200, v3Session({ all, sets, hist, sessions, strengthBench, split, sport, on: String(req.query.on || today), key: req.query.key ? String(req.query.key) : "", v3, profile, query: req.query }));
     }
 
     const exercises = all.filter((e) => e.workout_day === day && !e.is_library);
@@ -201,34 +201,68 @@ async function loadV3(uid, all, sets, profile, bodyLb) {
   return v3;
 }
 
-function v3Session({ all, sets, hist, sessions, strengthBench, split, sport, on, key, v3, profile }) {
+function ringsFrom(query) {
+  const rings = {};
+  for (const key of ["arms", "trunk", "legs"]) {
+    const n = Number(query?.[key]);
+    if (Number.isFinite(n)) rings[key] = { ready: true, pct: n };
+  }
+  return rings;
+}
+function v3Session({ all, sets, hist, sessions, strengthBench, split, sport, on, key, v3, profile, query }) {
   const located = dayOn(v3.plan, on);
   const phase = located?.week?.phase || (v3.phase === "ironman" ? "base" : "base");
   if (split) {
-    const slots = matchSplit(all, split);
-    const exercises = slots.map(({ blueprint, exercise }) => exercise || {
-      id: null, name: blueprint.name, kind: blueprint.kind, unilateral: !!blueprint.unilateral,
-      sets: blueprint.sets, rep_low: blueprint.rep_low, rep_high: blueprint.rep_high,
-      increment: blueprint.increment ?? 5, start_load: blueprint.start_load, heavy_offset: blueprint.heavy_offset,
-      note: "", is_library: true,
-    });
-    const suggestions = slots.map(({ blueprint, exercise }) => {
-      const ex = exercise || exercises.find((row) => row.name === blueprint.name);
+    const weekIndex = Math.max(0, (located?.week?.week || 1) - 1);
+    const adapted = adaptSplit(split, { weekIndex, rings: ringsFrom(query) });
+    const slots = matchSplit(all, adapted);
+    const exercises = slots.map(({ blueprint, exercise }) => ({
+      ...(exercise || {}),
+      id: exercise?.id ?? null,
+      name: blueprint.name,
+      kind: exercise?.kind || blueprint.kind,
+      unilateral: !!blueprint.unilateral,
+      sets: blueprint.sets,
+      rep_low: blueprint.rep_low,
+      rep_high: blueprint.rep_high,
+      increment: exercise?.increment ?? blueprint.increment ?? 5,
+      start_load: blueprint.start_load,
+      heavy_offset: exercise?.heavy_offset ?? blueprint.heavy_offset,
+      note: blueprint.note,
+      scheme: blueprint.scheme,
+      technique: blueprint.technique,
+      is_library: exercise ? exercise.is_library : true,
+    }));
+    const suggestions = slots.map(({ blueprint, exercise }, index) => {
+      const ex = { ...exercises[index], id: exercise?.id ?? null };
       const sg = progressStrength(ex, exercise ? (hist[exercise.id] || []).slice(0, 3) : [], { phase, strengthBench });
       sg.planned_exercise_id = exercise?.id || null;
-      sg.name = exercise?.name || blueprint.name;
-      const opts = substitutionOptions(blueprint.name);
-      sg.options = opts.options;
-      sg.swap_note = opts.note;
+      sg.name = blueprint.name;
+      const book = playbookSwap(blueprint.name);
+      const generic = substitutionOptions(blueprint.name);
+      const seen = new Set([blueprint.name.toLowerCase()]);
+      const options = [];
+      for (const option of [...book.options, ...generic.options]) {
+        const id = String(option.name || "").toLowerCase();
+        if (seen.has(id)) continue;
+        seen.add(id);
+        options.push(option);
+        if (options.length === 3) break;
+      }
+      sg.options = options;
+      sg.swap_note = book.options.length ? "On the road, or the same pattern." : generic.note;
       return sg;
     });
     const open = sessions.find((s) => !s.finished && (s.split_key === split.key || s.workout_day === split.day)) || null;
     const ready = open ? readiness(open.sleep, open.energy, open.soreness) : null;
     const logged = open ? sets.filter((s) => s.session_id === open.id).map(({ id, exercise_id, set_number, side, set_kind, load, reps, rir, seconds, pain, assist_load }) => ({ id, exercise_id, set_number, side, set_kind, load, reps, rir, seconds, pain, assist_load })) : [];
-    const joints = split.key.startsWith("legs") ? ["hip"] : ["shoulder"];
+    const joints = adapted.key.startsWith("legs") ? ["hip"] : ["shoulder"];
     return {
-      mode: "lift", split: { key: split.key, label: split.label, title: split.title }, phase,
-      prehab: { title: "WARM-UP", joints, items: split.warm },
+      mode: "lift",
+      split: { key: adapted.key, label: adapted.label, title: adapted.title, lag: adapted.lag },
+      finisher: adapted.finisher,
+      phase,
+      prehab: { title: "WARM-UP", joints, items: adapted.warm },
       open_session: open, readiness: ready, exercises, suggestions, logged, v3: { phase: v3.phase, source: v3.source, active: v3.active },
     };
   }

@@ -731,7 +731,7 @@ function applyFocus() {
   const exercises = cards.filter((c) => !c.dataset.deck);
   const exAt = exercises.indexOf(card);
   const deck = card.dataset.deck;
-  $("focusCount").textContent = deck === "warm" ? "Warm-up" : deck === "after" ? "After" : deck === "cardio" ? "Log" : `Exercise ${exAt + 1} of ${exercises.length}`;
+  $("focusCount").textContent = deck === "warm" ? "Warm-up" : deck === "finish" ? "Finisher" : deck === "after" ? "After" : deck === "cardio" ? "Log" : `Exercise ${exAt + 1} of ${exercises.length}`;
   $("focusDots").innerHTML = cards.map((_, i) => `<i class="${i === state.focusAt ? "on" : ""}"></i>`).join("");
   $("focusPrev").disabled = state.focusAt === 0;
   $("focusNext").textContent = state.focusAt === cards.length - 1 ? (state.block === "cardio" ? "Log" : "Finish") : "Next";
@@ -2333,14 +2333,22 @@ function showChoice() {
   $("v3Start").querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => b.dataset.pick === "lift" ? showLiftPick(day && day.lift || state.v3?.suggestion?.lift || "push_a") : showSportPick());
   show("sWork");
 }
+function liftQuery(key) {
+  const on = state.planDay?.date || chicagoToday();
+  const found = state.planDay ? planDay(state.planDay.date) : null;
+  const week = found && found.week ? Math.max(0, found.week.week - 1) : 0;
+  const rings = state.physique && state.physique.rings || {};
+  const gap = (name) => rings[name] && rings[name].ready ? `&${name}=${encodeURIComponent(rings[name].pct)}` : "";
+  return `split=${encodeURIComponent(key)}&on=${on}&week=${week}${gap("arms")}${gap("trunk")}${gap("legs")}`;
+}
 async function showLiftPick(key) {
   say("Loading");
-  const on = state.planDay?.date || chicagoToday();
-  const d = await api(`/train-next?split=${encodeURIComponent(key)}&on=${on}`);
+  const d = await api("/train-next?" + liftQuery(key));
   state.liftDraft = d;
   const host = $("pickNext");
   if (!host) return;
-  host.innerHTML = `<p class="planline">${esc(d.split.label)}. ${d.exercises.length} lifts. Sets and reps can move once you start.</p><div class="liftlist">${d.exercises.map((ex) => esc(ex.name)).join("<br>")}</div><div class="rxrow"><button type="button" class="btn ghost" id="otherSplit">Other day</button><button type="button" class="btn rust" id="beginLift">Start</button></div>`;
+  const lag = d.split && d.split.lag ? ` ${capWord(d.split.lag)} is behind on the scan, so one slot moves that way.` : "";
+  host.innerHTML = `<p class="planline">${esc(d.split.label)}. ${esc(d.split.title || "")}. ${d.exercises.length} lifts.${esc(lag)}</p><div class="liftlist">${d.exercises.map((ex) => `${esc(ex.name)}${ex.scheme ? ", " + esc(ex.scheme) : ""}`).join("<br>")}</div><div class="rxrow"><button type="button" class="btn ghost" id="otherSplit">Other day</button><button type="button" class="btn rust" id="beginLift">Start</button></div>`;
   $("otherSplit").onclick = () => {
     const i = SPLIT_CYCLE.indexOf(d.split.key);
     showLiftPick(SPLIT_CYCLE[(i + 1) % SPLIT_CYCLE.length]);
@@ -2368,13 +2376,15 @@ async function showCardioPreview(sport, key) {
 async function beginLift(key) {
   say("Starting");
   const bw = state.latestWeighIn?.pounds || $("bw").value || "";
-  await post({ action: "start", split: key, bodyweight: bw });
+  const rings = state.physique && state.physique.rings || {};
+  const found = state.planDay ? planDay(state.planDay.date) : null;
+  await post({ action: "start", split: key, bodyweight: bw, week: found && found.week ? Math.max(0, found.week.week - 1) : 0, arms: rings.arms && rings.arms.ready ? rings.arms.pct : "", trunk: rings.trunk && rings.trunk.ready ? rings.trunk.pct : "", legs: rings.legs && rings.legs.ready ? rings.legs.pct : "" });
   await resumeSplit(key);
 }
 async function resumeSplit(key) {
-  const on = state.planDay?.date || chicagoToday();
-  const d = await api(`/train-next?split=${encodeURIComponent(key)}&on=${on}`);
+  const d = await api("/train-next?" + liftQuery(key));
   state.block = "v3";
+  state.finisher = d.finisher || "";
   state.focusAt = 0;
   state.session = d.open_session;
   state.exercises = d.exercises;
@@ -2626,7 +2636,8 @@ function renderWork() {
   $("afterBox").innerHTML = "";
   const warm = started && p ? warmCard(p, s) : "";
   const after = started && p ? afterCard(p, s) : "";
-  $("exList").innerHTML = warm + state.exercises.map(ex => exHtml(ex, state.suggestions.find(x => x.planned_exercise_id === ex.id) || state.suggestions.find(x => x.exercise_id === ex.id && !x.swapped) || {}, started)).join("") + after;
+  const fin = started && state.finisher ? `<div class="ex deck" data-deck="finish"><div class="deckcard"><div class="kicker">Finisher</div><div class="nm">${esc(state.finisher)}</div><p class="planline">Last card. Stop while the work is still clean.</p></div></div>` : "";
+  $("exList").innerHTML = warm + state.exercises.map(ex => exHtml(ex, state.suggestions.find(x => x.planned_exercise_id === ex.id) || state.suggestions.find(x => x.exercise_id === ex.id && !x.swapped) || {}, started)).join("") + fin + after;
   $("finishBtn").style.display = started ? "block" : "none";
   // Prefill everything already saved for this session, plus anything still queued on the phone.
   const pending = queueGet().filter(q => state.session && q.session_id === state.session.id);
