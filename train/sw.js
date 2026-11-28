@@ -1,5 +1,5 @@
-// train-v30: Cardio or lifting, the 70.3 week, and a one-screen Today.
-const VERSION = "train-v30";
+// train-v31: Today on the lift card is the prescription, one line.
+const VERSION = "train-v31";
 const SHELL = ["/train/index.html", "/train/fonts/Geist-Variable.woff2", "/train/manifest.json", "/train/icon-192.png", "/train/icon-512.png"];
 
 self.addEventListener("install", (e) => {

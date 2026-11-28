@@ -353,7 +353,7 @@ body.focus .ex.on .top{align-items:center;gap:8px}
 body.focus .ex.on .nm{font-size:22px;line-height:1.1;letter-spacing:-.02em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 body.focus .ex.on .lt{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) auto;align-items:center;gap:8px;margin-top:4px}
 body.focus .ex.on .lt .v{font-size:13px;margin-top:1px}
-body.focus .ex.on .lt .v.today{font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body.focus .ex.on .lt .v.today{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 body.focus .ex.on .lt .whyb{grid-column:auto;align-self:center;margin:0}
 body.focus .ex.on .whyb{align-self:center;width:auto;min-height:32px;height:32px;padding:0 12px;margin:0;font-size:11px}
 body.focus .ex.on .swapb{min-height:32px;height:32px;padding:0 12px;font-size:12px;letter-spacing:.06em}
@@ -1007,9 +1007,8 @@ function rememberLogged(row) {
 function syncToday(row) {
   const card = row.closest(".ex");
   const today = card && card.querySelector(".v.today");
-  if (!today) return;
-  const tags = [...card.querySelectorAll(".set.checked .sumt")].map(el => el.textContent.trim()).filter(Boolean);
-  today.textContent = tags.length ? tags.join(", ") : (today.dataset.rx || today.textContent);
+  if (!today || today.dataset.rx == null) return;
+  today.textContent = today.dataset.rx;
 }
 function spreadNextDefaults(sourceRow, prev) {
   const slots = groupSlots(sourceRow);
