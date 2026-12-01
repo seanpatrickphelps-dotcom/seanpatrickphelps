@@ -40,6 +40,29 @@ test("a logged set opens an editor with a rust Save and a secondary Delete", () 
   assert.doesNotMatch(danger[0], /background:var\(--rust\)/);
 });
 
+test("only an explicit complete writes a set", () => {
+  const save = html.slice(html.indexOf("function saveSet"), html.indexOf("async function writeSet"));
+  const write = html.slice(html.indexOf("async function writeSet"), html.indexOf("async function removeCurrentExercise"));
+  const cap = html.slice(html.indexOf("function captureSets"), html.indexOf("async function chooseSwap"));
+  assert.match(save, /classList\.contains\("checked"\)/);
+  assert.match(write, /classList\.contains\("checked"\)/);
+  assert.match(cap, /classList\.contains\("checked"\)/);
+  assert.match(html, /function abandonDrafts/);
+  assert.match(html, /data-jump=/);
+  assert.match(html, /action: "delete-exercise"/);
+});
+
+test("the bench block offers cardio without starting prep", () => {
+  const days = html.slice(html.indexOf("function renderUpperDays"), html.indexOf("function currentWeekIndex"));
+  assert.match(days, /data-pick="cardio"/);
+  const pick = html.slice(html.indexOf("function showSportPick"), html.indexOf("async function showCardioPreview"));
+  assert.match(pick, /inPrep\(\)/);
+  assert.match(pick, /_easy/);
+  const choice = html.slice(html.indexOf("function showChoice"), html.indexOf("function liftQuery"));
+  assert.match(choice, /does not start prep|Lifting stays on the five days/);
+  assert.equal(choice.includes("\u2014"), false);
+});
+
 test("the today line stays the prescription instead of listing logged sets", () => {
   const fn = html.slice(html.indexOf("function syncToday"), html.indexOf("function spreadNextDefaults"));
   assert.match(fn, /dataset\.rx/);

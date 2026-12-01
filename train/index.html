@@ -155,6 +155,7 @@ input.n,select.n{font-family:var(--sans);text-align:center;padding:8px 4px;font-
 .cal .c.empty{border-color:transparent}
 .cal .c.today{outline:2px solid var(--night);outline-offset:-2px}
 .cal .c.has{cursor:pointer;color:#fff;font-weight:700}
+.cal .c.cardio{cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--glacier)}
 .cal .c .wd{font-size:8px;opacity:.85;margin-top:2px}
 .cal .c.open{background:repeating-linear-gradient(45deg,var(--slate),var(--slate) 4px,#7a828a 4px,#7a828a 8px);color:#fff}
 .cal .c .dot{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:var(--rust)}
@@ -175,6 +176,12 @@ input.n,select.n{font-family:var(--sans);text-align:center;padding:8px 4px;font-
 .det .exblock .nm{font-family:var(--sans);font-weight:600;font-size:16px}
 .det .exblock .sets2{font-family:var(--sans);font-size:12px;color:var(--slate);margin-top:4px;line-height:1.5}
 .det .exblock .sets2 b{color:var(--night)}
+.det .sets2 button.histset{font:inherit;color:inherit;background:none;border:0;padding:0 0 1px;cursor:pointer}
+.det .histask{margin-top:8px}
+.det .histask .ask{margin:0 0 8px;font-size:14px}
+.det .histask .askrow{display:flex;gap:8px}
+.det .histask .askrow .btn{width:auto;flex:1;margin-top:0}
+.det .histask .btn.danger{color:#E7B2A4;border:1px solid rgba(231,178,164,.55);background:transparent}
 .status{position:static;background:transparent;color:#9BA2A6;font-family:var(--sans);font-size:10px;letter-spacing:.08em;padding:0;text-transform:uppercase}
 .pane{display:none}.pane.on{display:block}
 #appNav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:var(--night);border-top:1px solid #33403C;padding:2px 4px calc(2px + env(safe-area-inset-bottom))}
@@ -376,9 +383,13 @@ body.focus #exList .ex{display:none}
 body.focus #focusBar{display:block;margin-top:auto;padding-top:8px}
 .focusMeta{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .dots{display:flex;gap:6px;align-items:center}
-.dots i{width:6px;height:6px;border-radius:99px;background:#3A4642;display:block}
-.dots i.on{width:16px;background:var(--snow)}
+.dots i,.dots button{width:8px;height:22px;border-radius:99px;background:#3A4642;display:block;border:0;padding:0}
+.dots i.on,.dots button.on{width:16px;background:var(--snow)}
 .focusActs{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px}
+#focusExtra,#removeActs{grid-template-columns:1fr 1fr;margin-bottom:8px}
+#focusExtra[hidden],#removeActs[hidden],#removeAsk[hidden]{display:none}
+#removeAsk{margin:0 0 8px;text-align:center}
+#yesRemove{color:#E7B2A4;border-color:rgba(231,178,164,.55)}
 .focusActs .btn{margin-top:0}
 #swapShade{position:fixed;inset:0;z-index:74;background:rgba(8,10,9,.62)}
 #swapShade[hidden]{display:none}
@@ -567,6 +578,15 @@ body.in #days .day .n.wd{width:54px;min-width:54px;flex:none;font-size:15px;font
   <div id="afterBox"></div>
   <div id="focusBar">
     <div class="focusMeta"><span class="mono" id="focusCount">Exercise 1 of 1</span><span class="dots" id="focusDots"></span></div>
+    <p class="planline" id="removeAsk" hidden>Remove this exercise? Logged sets on it will be deleted.</p>
+    <div class="focusActs" id="removeActs" hidden>
+      <button type="button" class="btn ghost" id="keepEx">Keep</button>
+      <button type="button" class="btn ghost" id="yesRemove">Remove</button>
+    </div>
+    <div class="focusActs" id="focusExtra">
+      <button type="button" class="btn ghost" id="focusSkip">Skip</button>
+      <button type="button" class="btn ghost" id="focusRemove">Remove</button>
+    </div>
     <div class="focusActs">
       <button type="button" class="btn ghost" id="focusPrev">Back</button>
       <button type="button" class="btn ghost" id="focusChange">Change</button>
@@ -732,21 +752,41 @@ function applyFocus() {
   const exAt = exercises.indexOf(card);
   const deck = card.dataset.deck;
   $("focusCount").textContent = deck === "warm" ? "Warm-up" : deck === "finish" ? "Finisher" : deck === "after" ? "After" : deck === "cardio" ? "Log" : `Exercise ${exAt + 1} of ${exercises.length}`;
-  $("focusDots").innerHTML = cards.map((_, i) => `<i class="${i === state.focusAt ? "on" : ""}"></i>`).join("");
+  $("focusDots").innerHTML = cards.map((_, i) => `<button type="button" class="${i === state.focusAt ? "on" : ""}" data-jump="${i}" aria-label="Go to card ${i + 1}"></button>`).join("");
   $("focusPrev").disabled = state.focusAt === 0;
   $("focusNext").textContent = state.focusAt === cards.length - 1 ? (state.block === "cardio" ? "Log" : "Finish") : "Next";
   $("focusChange").disabled = !card.querySelector(".swapopen");
+  const lifting = !card.dataset.deck;
+  if ($("focusExtra")) $("focusExtra").hidden = !lifting;
+  if ($("removeAsk")) { $("removeAsk").hidden = true; $("removeActs").hidden = true; }
   if ($("swapShade")) $("swapShade").hidden = state.swapOpen == null;
   layoutSets(true);
   const live = document.querySelector("#exList .ex.on .set");
   if (live) syncToday(live);
+}
+function abandonDrafts(root) {
+  (root || document).querySelectorAll(".set").forEach(row => {
+    clearTimeout(row._t);
+    if (!row.classList.contains("checked")) {
+      row._dirtySave = false;
+      delete row.dataset.dirty;
+    }
+  });
 }
 function stepFocus(dir) {
   const n = document.querySelectorAll("#exList .ex").length;
   if (!n) return;
   const next = (state.focusAt || 0) + dir;
   if (next < 0 || next >= n) return;
+  abandonDrafts(document.querySelector("#exList .ex.on"));
   state.focusAt = next;
+  applyFocus();
+}
+function jumpFocus(index) {
+  const n = document.querySelectorAll("#exList .ex").length;
+  if (!n || index < 0 || index >= n || index === state.focusAt) return;
+  abandonDrafts(document.querySelector("#exList .ex.on"));
+  state.focusAt = index;
   applyFocus();
 }
 function openCurrentSwap() {
@@ -759,6 +799,26 @@ $("closeMeal").onclick = closeMeal;
 $("mealSheet").onclick = (e) => { if (e.target === $("mealSheet")) closeMeal(); };
 $("focusPrev").onclick = () => stepFocus(-1);
 $("focusChange").onclick = () => openCurrentSwap();
+$("focusDots").onclick = (e) => {
+  const b = e.target.closest("[data-jump]");
+  if (!b) return;
+  jumpFocus(Number(b.dataset.jump));
+};
+$("focusSkip").onclick = () => stepFocus(1);
+$("focusRemove").onclick = () => {
+  const card = document.querySelector("#exList .ex.on");
+  if (!card || card.dataset.deck) return;
+  $("focusExtra").hidden = true;
+  $("removeAsk").hidden = false;
+  $("removeActs").hidden = false;
+};
+$("keepEx").onclick = () => {
+  const card = document.querySelector("#exList .ex.on");
+  $("removeAsk").hidden = true;
+  $("removeActs").hidden = true;
+  if ($("focusExtra")) $("focusExtra").hidden = !card || !!card.dataset.deck;
+};
+$("yesRemove").onclick = () => removeCurrentExercise();
 $("focusNext").onclick = () => {
   const n = document.querySelectorAll("#exList .ex").length;
   if ((state.focusAt || 0) >= n - 1) { if (state.block === "cardio") logCardio(); else $("finishBtn").click(); }
@@ -1528,12 +1588,15 @@ async function loadCal(month, opts = {}) {
     const ss = byDate[iso] || [];
     const done = ss.filter(s=>s.finished), open = ss.find(s=>!s.finished);
     const s0 = done[0] || open;
+    const cardioDay = !!(s0 && (s0.modality === "cardio" || Number(s0.workout_day) >= 21));
     const ate = foodLogged(fed[iso]) || (mealsBy[iso] || []).length > 0;
     const sel = state.foodDate === iso && iso !== today;
-    const cl = ["c", iso===today?"today":"", sel?"sel":"", s0?(open&&!done.length?"open":"has"):"", ate?"ate":""].filter(Boolean).join(" ");
-    const style = done.length ? `background:${DAYCOL[s0.workout_day]};border-color:${DAYCOL[s0.workout_day]}` : "";
+    const mark = s0 ? (cardioDay ? "cardio" : (open && !done.length ? "open" : "has")) : "";
+    const cl = ["c", iso===today?"today":"", sel?"sel":"", mark, ate?"ate":""].filter(Boolean).join(" ");
+    const style = done.length && !cardioDay ? `background:${DAYCOL[s0.workout_day]};border-color:${DAYCOL[s0.workout_day]}` : "";
     const pain = ss.some(s=>s.pain>=3) ? `<span class="dot"></span>` : "";
-    cells += `<div class="${cl}" style="${style}" data-date="${iso}" ${s0?`data-sid="${s0.id}"`:""}>${pain}${n}${s0?`<span class="wd">W${s0.workout_day}</span>`:""}</div>`;
+    const tag = s0 ? (cardioDay ? (s0.sport ? capWord(s0.sport) : "Cardio") : `W${s0.workout_day}`) : "";
+    cells += `<div class="${cl}" style="${style}" data-date="${iso}" ${s0?`data-sid="${s0.id}"`:""}>${pain}${n}${tag?`<span class="wd">${esc(tag)}</span>`:""}</div>`;
   }
   const label = first.toLocaleDateString(undefined,{month:"long",year:"numeric"});
   const finished = d.days.filter(s=>s.finished);
@@ -1545,7 +1608,7 @@ async function loadCal(month, opts = {}) {
   $("cal").innerHTML = `<div class="caltop"><button type="button" id="calBack">Months</button></div><div class="hd2"><button type="button" data-nav="-1" aria-label="Previous month" ${prevOk?"":"disabled"}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5L9 12l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="m">${label}</span><button type="button" data-nav="1" aria-label="Next month" ${nextOk?"":"disabled"}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.5L15 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="dow"><div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div></div>
     <div class="grid2">${cells}</div>
-    <div class="legend"><span><i style="background:var(--rust)"></i>Bench, 1 and 4</span><span><i style="background:var(--glacier)"></i>Pull, 2 and 5</span><span><i style="background:var(--teton)"></i>Posterior, 3</span><span><i style="background:var(--slate)"></i>Unfinished</span><span><i style="background:var(--rust);border-radius:50%"></i>Pain 3+</span><span><i style="background:var(--braies)"></i>Food logged</span></div>
+    <div class="legend"><span><i style="background:var(--rust)"></i>Bench, 1 and 4</span><span><i style="background:var(--glacier)"></i>Pull, 2 and 5</span><span><i style="background:var(--teton)"></i>Posterior, 3</span><span><i style="background:var(--slate)"></i>Unfinished</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--glacier)"></i>Cardio</span><span><i style="background:var(--rust);border-radius:50%"></i>Pain 3+</span><span><i style="background:var(--braies)"></i>Food logged</span></div>
     <div class="sum">${finished.length} session${finished.length===1?"":"s"} this month${bw.length?` · bodyweight ${bw[0]} to ${bw.at(-1)}`:""}${d.streak?.count?` · ${d.streak.count} in a row`:""}${fedCount?` · food on ${fedCount} day${fedCount===1?"":"s"}`:""}</div>`;
   $("calBack").onclick = () => showMonthList();
   $("cal").querySelectorAll("[data-nav]").forEach(b => b.onclick = () => { if (!b.disabled) nudgeMonth(Number(b.dataset.nav)); });
@@ -1586,15 +1649,47 @@ async function openSession(sid) {
   const bits = [s.bodyweight?`Bodyweight ${s.bodyweight}`:"", s.readiness?`Readiness ${s.readiness.toUpperCase()}`:"", s.deload?"Deload":""].filter(Boolean).join(" · ");
   $("dReadout").innerHTML = (bits?`<p class="lead">${bits}</p>`:"") + (s.readout?`<div class="readout">${s.readout.replace(/\n/g,"<br>")}</div>`:"");
   $("dBody").innerHTML = d.detail.map(x => {
-    const rows = x.sets.map(t => `${t.set_kind!=="work"?`<b>${t.set_kind==="heavy"?"HVY":"MAX"}</b> `:""}${t.side?t.side+" ":""}${t.load!=null?t.load+"x":""}${t.reps??(t.seconds+"s")}${t.assist_load?` (assist ${t.assist_load})`:""}${t.rir!=null?` @${t.rir}`:""}${t.pain?` pain ${t.pain}`:""}`).join(" · ");
+    const rows = x.sets.map(t => {
+      const label = `${t.set_kind!=="work"?`${t.set_kind==="heavy"?"HVY":"MAX"} `:""}${t.side?t.side+" ":""}${t.load!=null?t.load+"x":""}${t.reps??(t.seconds+"s")}${t.assist_load?` (assist ${t.assist_load})`:""}${t.rir!=null?` @${t.rir}`:""}${t.pain?` pain ${t.pain}`:""}`;
+      return `<button type="button" class="histset" data-set-id="${t.id}">${label}</button>`;
+    }).join(` <span>·</span> `);
     const st = x.stats;
     const extra = [st.e1rm?`e1RM ${Math.round(st.e1rm*10)/10}`:"", st.avg_rir!=null?`avg RIR ${Math.round(st.avg_rir*10)/10}`:"", st.asymmetry!=null?`L/R gap ${st.asymmetry}%`:"", st.volume?`volume ${Math.round(st.volume)}`:""].filter(Boolean).join(" · ");
-    return `<div class="exblock"><div class="nm">${esc(x.name)}</div>${x.swapped_from?`<div class="small">In place of ${esc(x.swapped_from)}</div>`:""}<div class="sets2">${rows}</div>${extra?`<div class="small" style="margin-top:3px">${extra}</div>`:""}</div>`;
+    return `<div class="exblock" data-ex="${x.exercise_id}"><div class="nm">${esc(x.name)}</div>${x.swapped_from?`<div class="small">In place of ${esc(x.swapped_from)}</div>`:""}<div class="sets2">${rows}</div><div class="exacts"><button type="button" class="swapb removehist">Remove</button></div>${extra?`<div class="small" style="margin-top:3px">${extra}</div>`:""}</div>`;
   }).join("") || `<p class="lead">No sets logged in this session.</p>`;
   renderDetailFood(String(s.session_date).slice(0, 10), d.nutrition || null, d.meals || [], d.hydration || null);
   show("sDetail"); say("Ready");
 }
 $("detBack").onclick = () => { show("sHome"); window.scrollTo(0,0); loadCal().catch(()=>{}); renderFood(); };
+$("dBody").onclick = async (e) => {
+  const block = e.target.closest(".exblock");
+  if (!block || !state.detailSid) return;
+  const ask = () => block.querySelector(".histask");
+  if (e.target.closest(".histset")) {
+    const id = e.target.closest(".histset").dataset.setId;
+    if (ask()) ask().remove();
+    block.insertAdjacentHTML("beforeend", `<div class="histask"><p class="ask">Delete this set?</p><div class="askrow"><button type="button" class="btn ghost keep-hist">Keep</button><button type="button" class="btn danger yes-del" data-set-id="${id}">Delete</button></div></div>`);
+    return;
+  }
+  if (e.target.closest(".keep-hist")) { if (ask()) ask().remove(); return; }
+  if (e.target.closest(".yes-del")) {
+    const id = Number(e.target.closest(".yes-del").dataset.setId);
+    say("Deleting");
+    try { await post({ action: "delete-set", id }); await openSession(state.detailSid); say("Deleted"); }
+    catch (err) { say(err.message); }
+    return;
+  }
+  if (e.target.closest(".removehist")) {
+    if (ask()) ask().remove();
+    block.insertAdjacentHTML("beforeend", `<div class="histask"><p class="ask">Remove this exercise?</p><div class="askrow"><button type="button" class="btn ghost keep-hist">Keep</button><button type="button" class="btn danger yes-ex">Remove</button></div></div>`);
+    return;
+  }
+  if (e.target.closest(".yes-ex")) {
+    say("Removing");
+    try { await post({ action: "delete-exercise", session_id: state.detailSid, exercise_id: Number(block.dataset.ex) }); await openSession(state.detailSid); say("Removed"); }
+    catch (err) { say(err.message); }
+  }
+};
 
 const foodPost = (body) => api("/train-food", { method:"POST", body: JSON.stringify(body) });
 const bodyPost = (body) => api("/train-body", { method:"POST", body: JSON.stringify(body) });
@@ -2264,13 +2359,15 @@ function renderUpperDays() {
   $("dash").innerHTML = dashHtml(state.dashboardCache || {});
   const bench = state.v3 && state.v3.bench;
   const line = bench && bench.best ? `Bench ${Math.round(bench.best.load)}. ${bench.hit ? "225 is in." : bench.remaining + " lb to 225."}` : "Bench. Log a working set to see the path to 225.";
-  $("days").innerHTML = Object.keys(DAYS).map(k => `<div class="day" role="button" tabindex="0" data-day="${k}"><div class="n serif">${k}</div><div class="l">${DAYS[k]}</div></div>`).join("") + `<p class="planline">${line}</p><button type="button" class="btn ghost" id="previewPlan">Preview the 70.3 week</button>`;
+  $("days").innerHTML = `<div class="choice"><button type="button" class="on" data-pick="lift">Lifting</button><button type="button" data-pick="cardio">Cardio</button></div>` + Object.keys(DAYS).map(k => `<div class="day" role="button" tabindex="0" data-day="${k}"><div class="n serif">${k}</div><div class="l">${DAYS[k]}</div></div>`).join("") + `<p class="planline">${line}</p><button type="button" class="btn ghost" id="previewPlan">Preview the 70.3 week</button>`;
   $("days").querySelectorAll(".day").forEach(el => {
     const go = () => openDay(Number(el.dataset.day));
     el.onclick = go;
     el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
   });
   $("previewPlan").onclick = () => { state.previewPlan = true; state.weekShift = 0; renderTrain(); };
+  const cardioPick = $("days").querySelector("[data-pick=cardio]");
+  if (cardioPick) cardioPick.onclick = () => { state.planDay = null; showChoice(); };
 }
 function currentWeekIndex() {
   const weeks = state.v3?.plan?.weeks || [];
@@ -2317,19 +2414,29 @@ function openPlanDate(date) {
   state.block = "choose";
   showChoice();
 }
+function inPrep() { return !!(state.v3 && state.v3.active); }
 function showChoice() {
   const day = state.planDay;
+  const prep = inPrep();
   const bits = [day && day.lift_label, day && day.cardio_title].filter(Boolean);
-  const line = !day || day.off || !bits.length ? "Today is open. Pick lifting or cardio." : `Today is ${bits.join(" and ")}.`;
+  const line = !prep ? "Bench block. Log a swim, bike, or run for the 70.3 estimate. Lifting stays on the five days." : (!day || day.off || !bits.length ? "Today is open. Pick lifting or cardio." : `Today is ${bits.join(" and ")}.`);
   $("v3Start").hidden = false;
   $("startBox").style.display = "none";
-  $("wTitle").textContent = "Today";
-  $("wDayLabel").textContent = day ? day.weekday : "";
-  $("v3Start").innerHTML = `<p class="planline">${esc(line)}</p><div class="choice"><button type="button" data-pick="lift">Lifting</button><button type="button" data-pick="cardio">Cardio</button></div><div id="pickNext"></div>`;
+  $("wTitle").textContent = prep ? "Today" : "Cardio";
+  $("wDayLabel").textContent = day ? day.weekday : "Baseline";
+  $("v3Start").innerHTML = `<p class="planline">${esc(line)}</p><div class="choice"><button type="button" data-pick="lift">Lifting</button><button type="button" class="${prep ? "" : "on"}" data-pick="cardio">Cardio</button></div><div id="pickNext"></div>`;
   $("exList").innerHTML = "";
   $("readyBox").innerHTML = "";
   document.body.classList.remove("focus");
-  $("v3Start").querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => b.dataset.pick === "lift" ? showLiftPick(day && day.lift || state.v3?.suggestion?.lift || "push_a") : showSportPick());
+  $("v3Start").querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => {
+    if (b.dataset.pick === "lift") {
+      if (!prep) { show("sHome"); renderTrain(); return; }
+      showLiftPick(day && day.lift || state.v3?.suggestion?.lift || "push_a");
+      return;
+    }
+    showSportPick();
+  });
+  if (!prep) showSportPick();
   show("sWork");
 }
 function liftQuery(key) {
@@ -2356,10 +2463,12 @@ async function showLiftPick(key) {
   say("Ready");
 }
 function showSportPick() {
-  const suggested = state.planDay && state.planDay.cardio;
+  const prep = inPrep();
+  const suggested = prep && state.planDay && state.planDay.cardio;
+  const sports = prep ? [["swim","Swim"],["bike","Bike"],["run","Run"],["brick","Brick"]] : [["swim","Swim"],["bike","Bike"],["run","Run"]];
   const host = $("pickNext");
-  host.innerHTML = `<div class="sportpick">${[["swim","Swim"],["bike","Bike"],["run","Run"],["brick","Brick"]].map(([k, label]) => `<button type="button" data-sport="${k}" class="${suggested === k ? "on" : ""}">${label}</button>`).join("")}</div>`;
-  host.querySelectorAll("[data-sport]").forEach((b) => b.onclick = () => showCardioPreview(b.dataset.sport, b.dataset.sport === suggested ? state.planDay.cardio_key : ""));
+  host.innerHTML = `<div class="sportpick">${sports.map(([k, label]) => `<button type="button" data-sport="${k}" class="${suggested === k ? "on" : ""}">${label}</button>`).join("")}</div>`;
+  host.querySelectorAll("[data-sport]").forEach((b) => b.onclick = () => showCardioPreview(b.dataset.sport, prep ? (b.dataset.sport === suggested ? state.planDay.cardio_key : "") : `${b.dataset.sport}_easy`));
 }
 async function showCardioPreview(sport, key) {
   say("Loading");
@@ -2447,7 +2556,8 @@ function cardioBlock(block, index, last) {
   const form = (state.cardioForm.blocks && state.cardioForm.blocks[index]) || state.cardioForm;
   const dist = sport === "swim" ? stepperHtml("distance_yd", "Yards", form.distance_yd || 0, 25) : stepperHtml("distance_mi", "Miles", form.distance_mi || 0, 0.1);
   const power = sport === "bike" ? stepperHtml("avg_power", "Watts", form.avg_power || 0, 1) : "";
-  return `<div class="ex deck" data-deck="cardio" data-block="${index}"><div class="deckcard"><div class="kicker">${esc(capWord(sport))}</div><div class="nm">${esc(block.title || capWord(sport))}</div><p class="planline wide">${block.detail ? esc(block.detail) : (block.minutes ? block.minutes + " min in the plan." : "")}</p><div class="cardiofields">${stepperHtml("minutes", "Minutes", form.minutes || block.minutes || 0, 1)}${dist}${power}${stepperHtml("avg_hr", "Heart rate", form.avg_hr || 0, 1)}<div class="lbl wide">RPE</div><div class="pills">${[1,2,3,4,5,6,7,8,9,10].map((n) => `<button type="button" data-crpe="${n}" class="${Number(form.rpe) === n ? "on" : ""}">${n}</button>`).join("")}</div><input class="notebox" data-cnote placeholder="Notes" aria-label="Notes">${last ? `<button type="button" class="btn rust" id="logCardio">Log</button>` : ""}</div></div></div>`;
+  const base = inPrep() ? "" : `<p class="planline wide">Baseline. This feeds the 70.3 estimate. It does not count as a lifting day, and it does not start prep.</p>`;
+  return `<div class="ex deck" data-deck="cardio" data-block="${index}"><div class="deckcard"><div class="kicker">${esc(capWord(sport))}</div><div class="nm">${esc(block.title || capWord(sport))}</div><p class="planline wide">${block.detail ? esc(block.detail) : (block.minutes ? block.minutes + " min in the plan." : "")}</p>${base}<div class="cardiofields">${stepperHtml("minutes", "Minutes", form.minutes || block.minutes || 0, 1)}${dist}${power}${stepperHtml("avg_hr", "Heart rate", form.avg_hr || 0, 1)}<div class="lbl wide">RPE</div><div class="pills">${[1,2,3,4,5,6,7,8,9,10].map((n) => `<button type="button" data-crpe="${n}" class="${Number(form.rpe) === n ? "on" : ""}">${n}</button>`).join("")}</div><input class="notebox" data-cnote placeholder="Notes" aria-label="Notes">${last ? `<button type="button" class="btn rust" id="logCardio">Log</button>` : ""}</div></div></div>`;
 }
 function stepperHtml(field, label, value, step) {
   const shown = field === "distance_mi" ? (Math.round(Number(value) * 10) / 10).toFixed(1) : String(Math.round(Number(value) || 0));
@@ -2481,11 +2591,19 @@ async function logCardio() {
     state.cardioForm = {};
     state.session = null;
     state.block = null;
-    $("readout").innerHTML = `<span class="serif">${esc(rx.title)} logged.</span>The 70.3 estimate updates from this.`;
+    let note = "Logged for the 70.3 estimate. The bench block stays.";
+    try {
+      const d = await api("/train-next?board=1");
+      if (d && d.v3) state.v3 = d.v3;
+      renderToday();
+      const proj = state.v3 && state.v3.projection;
+      if (proj && proj.ready) note = `70.3 estimate ${proj.clock || shortClock(proj.seconds)}. ${proj.delta_label || ""}`.replace(/\s+/g, " ").trim();
+      else if (proj && proj.missing && proj.missing.length) note = `Logged. The estimate still needs ${proj.missing.join(" and ")}.`;
+    } catch (err) { note = "Logged. The estimate refreshes on Today."; }
+    $("readout").innerHTML = `<span class="serif">${esc(rx.title)} logged.</span>${esc(note)}`;
     $("nextList").innerHTML = "";
     show("sDone");
     say("Ready");
-    loadHome().catch(() => {});
   } catch (e) { say(e.message); }
 }
 function openRaceDay() {
@@ -2717,8 +2835,13 @@ function wire() {
   document.querySelectorAll(".whyb").forEach(b => b.onclick = () => { const why = b.closest(".ex")?.querySelector(".why") || b.nextElementSibling; if (why) why.classList.toggle("on"); });
   document.querySelectorAll(".set").forEach(row => {
     row.querySelectorAll("input,select").forEach(el => {
-      el.addEventListener("change", () => saveSet(row));
-      el.addEventListener("input", () => { row.dataset.dirty = "1"; clearTimeout(row._t); row._t = setTimeout(() => saveSet(row), 1200); });
+      el.addEventListener("change", () => { if (row.classList.contains("checked")) saveSet(row); });
+      el.addEventListener("input", () => {
+        if (!row.classList.contains("checked")) return;
+        row.dataset.dirty = "1";
+        clearTimeout(row._t);
+        row._t = setTimeout(() => saveSet(row), 1200);
+      });
     });
   });
   document.querySelectorAll(".pre").forEach(cb => cb.onchange = async () => {
@@ -2749,7 +2872,7 @@ function captureSets() {
   for (const L of state.logged || []) byKey.set(key(L), L);
   document.querySelectorAll("#exList .set").forEach(row => {
     const g = (c) => { const el = row.querySelector("."+c); return el ? el.value : ""; };
-    if (!row.classList.contains("saved") && row.dataset.dirty !== "1" && g("reps") === "" && g("secs") === "") return;
+    if (!row.classList.contains("checked") && !row.dataset.id) return;
     const num = (v) => v === "" ? null : Number(v);
     const L = { exercise_id: Number(row.dataset.ex), set_number: Number(row.dataset.set), side: row.dataset.side || null, set_kind: row.dataset.kind || "work",
       load: num(g("load")), reps: g("reps") === "" ? null : Number(g("reps")), seconds: g("secs") === "" ? null : Number(g("secs")),
@@ -2761,7 +2884,7 @@ function captureSets() {
 }
 async function chooseSwap(plannedId, name) {
   captureSets();
-  document.querySelectorAll(".set[data-dirty]").forEach(row => { clearTimeout(row._t); saveSet(row); });
+  document.querySelectorAll(".set.checked[data-dirty]").forEach(row => { clearTimeout(row._t); saveSet(row); });
   say(name ? "Swapping" : "Restoring the plan");
   try {
     const d = await post({ action:"swap", session_id: state.session.id, planned_exercise_id: plannedId, replacement_name: name });
@@ -2786,7 +2909,7 @@ function classifySetSaveError(error) {
 }
 function saveSet(row) {
   clearTimeout(row._t);
-  if (!state.session) return;
+  if (!state.session || !row.classList.contains("checked")) return;
   row._dirtySave = true;
   if (row._save) return row._save;
   const run = async () => {
@@ -2802,6 +2925,7 @@ function saveSet(row) {
 }
 async function writeSet(row) {
   const g = (c) => { const el = row.querySelector("."+c); return el ? el.value : ""; };
+  if (!row.classList.contains("checked")) return;
   if (g("reps")==="" && g("secs")==="") return;
   say("Saving");
   const item = { action:"set", session_id: state.session.id, exercise_id: Number(row.dataset.ex), set_number: Number(row.dataset.set), side: row.dataset.side||null, set_kind: row.dataset.kind||"work",
@@ -2848,7 +2972,33 @@ $("startBtn").onclick = async () => {
   const d = await post({ action:"start", day: state.day, bodyweight: $("bw").value, sleep: $("sleep").value, energy: $("energy").value, soreness: $("sore").value, deload: !!$("deloadChk")?.checked });
   await openDay(state.day); // re-fetch so today's prescription reflects readiness and deload
 };
+async function removeCurrentExercise() {
+  const card = document.querySelector("#exList .ex.on");
+  if (!card || !state.session || card.dataset.deck) return;
+  const exId = Number(card.querySelector(".set")?.dataset.ex);
+  abandonDrafts(card);
+  const btn = $("yesRemove");
+  if (btn) btn.disabled = true;
+  say("Removing");
+  try {
+    if (exId) await post({ action: "delete-exercise", session_id: state.session.id, exercise_id: exId });
+    state.logged = (state.logged || []).filter(L => Number(L.exercise_id) !== exId);
+    queuePut(queueGet().filter(q => !(q && Number(q.exercise_id) === exId && Number(q.session_id) === Number(state.session.id))));
+    const at = state.focusAt || 0;
+    renderWork();
+    state.focusAt = at;
+    applyFocus();
+    const n = document.querySelectorAll("#exList .ex").length;
+    if (at < n - 1) stepFocus(1);
+    say("Removed");
+  } catch (e) {
+    say(e.message || "That exercise did not remove. Try again.");
+    if ($("removeAsk")) { $("removeAsk").hidden = true; $("removeActs").hidden = true; }
+    if ($("focusExtra")) $("focusExtra").hidden = false;
+  } finally { if (btn) btn.disabled = false; }
+}
 $("finishBtn").onclick = async () => {
+  abandonDrafts();
   say("Getting the readout"); $("finishBtn").disabled = true;
   try {
     await flushQueue();
@@ -2864,7 +3014,11 @@ $("backBtn").onclick = () => { state.leftSession = true; loadHome(); }; $("homeB
 // Android kills background tabs. The moment the page is hidden, push every half-typed row through the queue.
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "hidden") return;
-  document.querySelectorAll(".set[data-dirty]").forEach(row => { clearTimeout(row._t); saveSet(row); });
+  document.querySelectorAll(".set").forEach(row => {
+    clearTimeout(row._t);
+    if (!row.classList.contains("checked")) row._dirtySave = false;
+  });
+  document.querySelectorAll(".set.checked[data-dirty]").forEach(row => saveSet(row));
 });
 
 // ---------- goals ----------
@@ -2950,6 +3104,92 @@ function bootShot(name) {
       const over = inst ? inst.scrollHeight - inst.clientHeight : -1;
       document.title = over > 1 ? `SCROLL ${over}` : "FIT";
     });
+    return;
+  }
+  if (name === "base") {
+    state.v3.active = false;
+    state.v3.phase = "upper";
+    showPane("Train");
+    renderUpperDays();
+    show("sHome");
+    return;
+  }
+  if (name === "baselog") {
+    state.v3.active = false;
+    state.v3.phase = "upper";
+    state.block = "cardio";
+    state.session = { id: 8, prehab_done: false, pain_before: {}, pain_after: {} };
+    state.prehab = { title: "WARM-UP", joints: [], items: ["A few easy lengths"] };
+    state.cardioForm = { minutes: 30, distance_yd: 800, avg_hr: 128, rpe: 3 };
+    const rx = { sport: "swim", key: "swim_easy", title: "Easy swim", minutes: 30, detail: "Steady and smooth. You should be able to talk between lengths." };
+    state.cardioDraft = { prescription: rx };
+    $("v3Start").hidden = true;
+    $("startBox").style.display = "none";
+    $("wTitle").textContent = "Easy swim";
+    $("wDayLabel").textContent = "Baseline";
+    renderCardio(rx);
+    state.focusAt = 1;
+    applyFocus();
+    show("sWork");
+    return;
+  }
+  if (name === "logged") {
+    state.v3.active = false;
+    $("readout").innerHTML = `<span class="serif">Easy swim logged.</span>70.3 estimate 5:24. 6 min inside the goal.`;
+    $("nextList").innerHTML = "";
+    show("sDone");
+    return;
+  }
+  if (name === "skip") {
+    state.block = "v3";
+    state.session = { id: 9, prehab_done: false, pain_before: {}, pain_after: {} };
+    state.prehab = { title: "WARM-UP", joints: ["shoulder"], items: ["Band pull-apart x 15"] };
+    state.exercises = [
+      { id: 1, name: "Barbell Bench Press", kind: "primary", sets: 4, rep_low: 4, rep_high: 6, unilateral: false },
+      { id: 2, name: "Incline Dumbbell Press", kind: "double", sets: 3, rep_low: 8, rep_high: 12, unilateral: false },
+    ];
+    state.suggestions = [
+      { exercise_id: 1, planned_exercise_id: 1, name: "Barbell Bench Press", sets: 4, reps: 5, load: 205, status: "progress", light: "green", why: "Up 5 lb.", last: { load: 200, reps: [4], avg_rir: 2, max_pain: 0 }, options: [] },
+      { exercise_id: 2, planned_exercise_id: 2, name: "Incline Dumbbell Press", sets: 3, reps: 10, load: 70, status: "progress", light: "green", why: "Same pattern.", last: { load: 65, reps: [10], avg_rir: 2, max_pain: 0 }, options: [] },
+    ];
+    state.logged = [];
+    state.focusAt = 2;
+    $("v3Start").hidden = true;
+    $("startBox").style.display = "none";
+    $("wTitle").textContent = "Push A";
+    $("wDayLabel").textContent = "Push A";
+    renderWork();
+    show("sWork");
+    return;
+  }
+  if (name === "delset") {
+    state.block = "v3";
+    state.session = { id: 9, prehab_done: false, pain_before: {}, pain_after: {} };
+    state.prehab = { title: "WARM-UP", joints: ["shoulder"], items: ["Band pull-apart x 15"] };
+    state.exercises = [{ id: 1, name: "Barbell Bench Press", kind: "primary", sets: 4, rep_low: 4, rep_high: 6, unilateral: false }];
+    state.suggestions = [{ exercise_id: 1, planned_exercise_id: 1, name: "Barbell Bench Press", sets: 4, reps: 5, load: 205, status: "progress", light: "green", why: "Up 5 lb.", last: { load: 200, reps: [4], avg_rir: 2, max_pain: 0 }, options: [] }];
+    state.logged = [{ id: 3, exercise_id: 1, set_number: 1, side: null, set_kind: "work", load: 205, reps: 5, rir: 2, pain: 0 }];
+    state.focusAt = 1;
+    $("v3Start").hidden = true;
+    $("startBox").style.display = "none";
+    $("wTitle").textContent = "Push A";
+    renderWork();
+    show("sWork");
+    const row = document.querySelector(".set.checked");
+    if (row) openSetEditor(row);
+    const ask = $("deleteAsk");
+    const del = $("deleteSet");
+    if (del) del.hidden = true;
+    if (ask) ask.hidden = false;
+    return;
+  }
+  if (name === "summary") {
+    $("dMeta").textContent = "2026-12-01 · Workout 1";
+    $("dTitle").textContent = "Bench Strength";
+    $("dReadout").innerHTML = `<div class="readout">Bench was the work. The rest of the day was not logged.</div>`;
+    $("dBody").innerHTML = `<div class="exblock" data-ex="1"><div class="nm">Barbell Bench Press</div><div class="sets2"><button type="button" class="histset">205x5 @2</button> <span>·</span> <button type="button" class="histset">205x4 @2</button></div><div class="exacts"><button type="button" class="swapb removehist">Remove</button></div><div class="histask"><p class="ask">Delete this set?</p><div class="askrow"><button type="button" class="btn ghost">Keep</button><button type="button" class="btn danger">Delete</button></div></div></div>`;
+    $("dFood").innerHTML = "";
+    show("sDetail");
     return;
   }
   if (name === "choice") {

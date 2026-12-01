@@ -275,6 +275,29 @@ test("cardio input is rejected when the sport or the effort is missing", () => {
   assert.match(cleanCardio({ sport: "bike", avg_hr: 10, duration_sec: 60 }).error, /Heart rate/);
 });
 
+test("baseline cardio feeds the estimate and leaves the bench block alone", () => {
+  const view = assembleV3({
+    profile: { goal_703_seconds: 5.5 * 3600 },
+    benchSets: [{ name: "Barbell Bench Press", load: 205, reps: 4, completed: true, session_date: "2026-11-20" }],
+    cardioLogs: [
+      { log_date: "2026-11-21", sport: "swim", distance_yd: 1600, duration_sec: 1800 },
+      { log_date: "2026-11-22", sport: "bike", distance_mi: 20, duration_sec: 3600, avg_power: 180 },
+      { log_date: "2026-11-23", sport: "run", distance_mi: 4, duration_sec: 2000, rpe: 8 },
+    ],
+    today: "2026-11-28",
+    bodyLb: 248,
+    recentSplits: ["push_a"],
+  });
+  assert.equal(view.phase, "upper");
+  assert.equal(view.active, false);
+  assert.equal(view.source !== "bench" || view.phase === "upper", true);
+  assert.equal(view.suggestion, null);
+  assert.equal(view.projection.ready, true);
+  assert.ok(view.projection.seconds > 0);
+  assert.equal(nextSplitKey(["push_a"]), "pull_a");
+  assert.equal(nextSplitKey(["push_a", null, "bike"]), "pull_a");
+});
+
 test("assemble keeps the upper block until the bench, then builds from that date", () => {
   const before = assembleV3({
     profile: {},

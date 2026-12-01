@@ -8,7 +8,7 @@ import {
   presentSessionFood, requestMealEstimate, foodActionWrites, FOOD_KEY_MESSAGE,
   chicagoDate, weightProgress, seanWeightDefaults, profilePatchForSean, shouldSeedWeighIn, targetsOf,
   hydrationTarget, ringProgress, saveSetRow, classifySetSaveError, sameSetGroup, renumberPlan, editSetPatch, publicSet, shiftQueuedSets, nextSetDefaults, setGroupQuery,
-  liftingGoal, monthSpan, adjacentHistoryMonth, liftingDaysFromSets, summarizeLiftingMonths, paceCopy,
+  liftingGoal, monthSpan, adjacentHistoryMonth, liftingDaysFromSets, summarizeLiftingMonths, paceCopy, historyByExercise,
   recompSpan, pairAvg, latestBodyWeight, physiqueView, goalFatMassLb, requestScanExtract, SCAN_KEY_MESSAGE,
 } from "../lib/train.js";
 
@@ -119,6 +119,25 @@ test("pain on the substitute is not hidden", () => {
   assert.equal(out.status, "pain_hold");
   assert.equal(out.light, "red");
   assert.ok(out.load != null && out.load < 50);
+});
+
+test("a shorter workout holds the weight instead of counting as a miss", () => {
+  const hist = [{ session_date: "2026-10-01", sets: [work(100, 6), work(100, 6)] }];
+  const out = suggest(planned, hist, {});
+  assert.equal(out.status, "repeat");
+  assert.equal(out.light, "yellow");
+  assert.equal(out.load, 100);
+  assert.match(out.why, /Shorter session/);
+  assert.doesNotMatch(out.why, /Reducing/);
+});
+
+test("a set marked skipped is not history", () => {
+  const hist = historyByExercise([
+    { exercise_id: 1, session_id: 9, completed: false, sessions: { session_date: "2026-12-01" }, reps: 8, load: 100 },
+    { exercise_id: 1, session_id: 4, completed: true, sessions: { session_date: "2026-11-01" }, reps: 6, load: 100 },
+  ]);
+  assert.equal(hist[1].length, 1);
+  assert.equal(hist[1][0].session_id, 4);
 });
 
 test("an unswapped slot matches suggest and applyToday", () => {
@@ -448,6 +467,14 @@ test("history months run from September 2026 through this month, newest first", 
   const behind = { current: true, pace: -1 };
   assert.equal(paceCopy(ahead), "2 days ahead of pace");
   assert.equal(paceCopy(behind), "1 day behind pace");
+});
+
+test("a cardio log does not count toward the lifting days", () => {
+  const dates = liftingDaysFromSets([
+    { logged_at: "2026-11-02T16:00:00.000Z" },
+    { log_date: "2026-11-03", sport: "bike", duration_sec: 3600 },
+  ], "2026-11-10");
+  assert.deepEqual(dates, ["2026-11-02"]);
 });
 
 const baseline = {
