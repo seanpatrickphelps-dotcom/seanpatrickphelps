@@ -78,7 +78,6 @@ export default async function handler(req, res) {
       if (!target) return json(res, 404, { error: "That set is not on your log." });
       const sess = (await db(`sessions?id=eq.${target.session_id}&user_id=eq.${uid}&select=id,finished`))[0];
       if (!sess) return json(res, 403, { error: "Not your session." });
-      if (sess.finished) return json(res, 400, { error: "This session is already finished." });
       const group = await db(setGroupQuery({ ...target, user_id: uid })) || [];
       await db(`sets?id=eq.${id}&user_id=eq.${uid}`, { method: "DELETE", prefer: "return=minimal" });
       const plan = renumberPlan(group.filter((row) => row.id !== id));
@@ -97,6 +96,15 @@ export default async function handler(req, res) {
         set_kind: target.set_kind || "work",
         sets: plan.sets.map(publicSet),
       });
+    }
+
+    if (b.action === "delete-exercise") {
+      const sid = Number(b.session_id);
+      const eid = Number(b.exercise_id);
+      if (!Number.isInteger(sid) || sid <= 0 || !Number.isInteger(eid) || eid <= 0) return json(res, 400, { error: "Missing exercise." });
+      if (!(await own(uid, sid))) return json(res, 403, { error: "Not your session." });
+      await db(`sets?user_id=eq.${uid}&session_id=eq.${sid}&exercise_id=eq.${eid}`, { method: "DELETE", prefer: "return=minimal" });
+      return json(res, 200, { ok: true, session_id: sid, exercise_id: eid });
     }
 
     if (b.action === "prehab") {
@@ -137,7 +145,7 @@ export default async function handler(req, res) {
           own: performed.id === ex.id ? null : sessionStats(ex, sets.filter((s) => s.session_id === sid && s.exercise_id === ex.id)),
         };
       });
-      const readout = await coachReadout(sess, todays, next);
+      const readout = await coachReadout(sess, todays.filter((t) => (t.st && t.st.sets) || (t.own && t.own.sets)), next);
       await db(`sessions?id=eq.${sid}`, { method: "PATCH", body: { readout }, prefer: "return=minimal" });
       return json(res, 200, { readout, next });
     }

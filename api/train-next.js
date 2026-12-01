@@ -6,7 +6,7 @@ import { assembleV3, splitByKey, splitByDay, sportByDay, matchSplit, progressStr
 
 // Consecutive planned sessions finished without missing two in a row (Rule 07: never miss twice).
 function streakOf(sessions) {
-  const done = sessions.filter((s) => s.finished).map((s) => s.session_date).sort().reverse();
+  const done = sessions.filter((s) => s.finished && s.modality !== "cardio" && Number(s.workout_day) < 21).map((s) => s.session_date).sort().reverse();
   if (!done.length) return { count: 0, last: null };
   const uniq = [...new Set(done)];
   let count = 1;
@@ -91,7 +91,13 @@ export default async function handler(req, res) {
       const [y, m] = String(req.query.month).split("-").map(Number);
       const from = `${y}-${String(m).padStart(2, "0")}-01`;
       const to = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
-      const rows = await db(`sessions?user_id=eq.${uid}&session_date=gte.${from}&session_date=lt.${to}&select=id,workout_day,session_date,bodyweight,finished,readiness,deload&order=session_date`);
+      let rows;
+      try {
+        rows = await db(`sessions?user_id=eq.${uid}&session_date=gte.${from}&session_date=lt.${to}&select=id,workout_day,session_date,bodyweight,finished,readiness,deload,modality,sport&order=session_date`);
+      } catch (e) {
+        if (!schemaMissing(e) && !v3MigrationMessage(e)) throw e;
+        rows = await db(`sessions?user_id=eq.${uid}&session_date=gte.${from}&session_date=lt.${to}&select=id,workout_day,session_date,bodyweight,finished,readiness,deload&order=session_date`);
+      }
       const ids = rows.map((r) => r.id);
       const counts = {};
       if (ids.length) {
@@ -126,7 +132,7 @@ export default async function handler(req, res) {
       const detail = [];
       const pushBlock = (ex, mine, from) => {
         shown.add(ex.id);
-        const block = { name: ex.name, kind: ex.kind, unilateral: ex.unilateral, sets: mine.map(({ set_number, side, set_kind, load, reps, rir, seconds, pain, assist_load }) => ({ set_number, side, set_kind, load, reps, rir, seconds, pain, assist_load })), stats: sessionStats(ex, mine) };
+        const block = { exercise_id: ex.id, name: ex.name, kind: ex.kind, unilateral: ex.unilateral, sets: mine.map(({ id, set_number, side, set_kind, load, reps, rir, seconds, pain, assist_load }) => ({ id, set_number, side, set_kind, load, reps, rir, seconds, pain, assist_load })), stats: sessionStats(ex, mine) };
         if (from) block.swapped_from = from;
         detail.push(block);
       };
