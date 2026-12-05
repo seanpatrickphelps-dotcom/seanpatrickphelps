@@ -381,6 +381,10 @@ async function saveCardio(res, uid, b) {
 }
 
 function setLine(ex, st) {
+  if (st.top_single && !st.sets) {
+    const warm = st.warmups ? ` ${st.warmups} warm-up sets are not counted.` : "";
+    return `${ex.name}: top single ${st.top_single.load} x ${st.top_single.reps}${st.top_single.rir != null ? `, RIR ${st.top_single.rir}` : ""}, pain ${st.max_pain}.${warm}`;
+  }
   return st.sets ? `${ex.name}: ${st.load ?? "bw"} x ${st.reps.join("/")}${st.avg_rir != null ? ", avg RIR " + Math.round(st.avg_rir * 10) / 10 : ""}, pain ${st.max_pain}${st.heavy ? `, heavy ${st.heavy.load} x ${st.heavy.reps}` : ""}${st.asymmetry != null ? `, L/R gap ${st.asymmetry}%` : ""}` : `${ex.name}: not logged`;
 }
 
