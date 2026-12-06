@@ -82,6 +82,22 @@ test("the today line stays the prescription instead of listing logged sets", () 
   assert.match(html, /body\.focus \.ex\.on \.lt \.v\.today\{[^}]*white-space:nowrap/);
 });
 
+test("calendar and history name a split or a sport instead of a W number", () => {
+  assert.match(html, /pull_a: "Pull A"/);
+  assert.match(html, /function sessionTag/);
+  assert.match(html, /const tag = sessionTag\(s0\)/);
+  assert.match(html, /sessionTitle\(s\)/);
+  assert.match(html, /sessionMeta\(s\)/);
+  assert.match(html, /\.cal \.c\{[^}]*min-width:0/);
+  assert.match(html, /\.cal \.c \.wd\{[^}]*white-space:nowrap/);
+  assert.match(html, /\.cal \.c \.wd\{[^}]*font-size:9px/);
+  const sw = readFileSync(new URL("../train/sw.js", import.meta.url), "utf8");
+  assert.match(sw, /const VERSION = "train-v36"/);
+  const api = readFileSync(new URL("../api/train-next.js", import.meta.url), "utf8");
+  assert.match(api, /modality,sport,split_key/);
+  assert.equal(html.includes("\u2014"), false);
+});
+
 test("the phone column is full width until the desktop breakpoint", () => {
   const main = html.match(/body\.in main\{[^}]*\}/);
   assert.ok(main, "main rule");

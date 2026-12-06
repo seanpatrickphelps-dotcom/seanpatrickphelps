@@ -93,10 +93,15 @@ export default async function handler(req, res) {
       const to = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
       let rows;
       try {
-        rows = await db(`sessions?user_id=eq.${uid}&session_date=gte.${from}&session_date=lt.${to}&select=id,workout_day,session_date,bodyweight,finished,readiness,deload,modality,sport&order=session_date`);
+        rows = await db(`sessions?user_id=eq.${uid}&session_date=gte.${from}&session_date=lt.${to}&select=id,workout_day,session_date,bodyweight,finished,readiness,deload,modality,sport,split_key&order=session_date`);
       } catch (e) {
         if (!schemaMissing(e) && !v3MigrationMessage(e)) throw e;
-        rows = await db(`sessions?user_id=eq.${uid}&session_date=gte.${from}&session_date=lt.${to}&select=id,workout_day,session_date,bodyweight,finished,readiness,deload&order=session_date`);
+        try {
+          rows = await db(`sessions?user_id=eq.${uid}&session_date=gte.${from}&session_date=lt.${to}&select=id,workout_day,session_date,bodyweight,finished,readiness,deload,modality,sport&order=session_date`);
+        } catch (e2) {
+          if (!schemaMissing(e2) && !v3MigrationMessage(e2)) throw e2;
+          rows = await db(`sessions?user_id=eq.${uid}&session_date=gte.${from}&session_date=lt.${to}&select=id,workout_day,session_date,bodyweight,finished,readiness,deload&order=session_date`);
+        }
       }
       const ids = rows.map((r) => r.id);
       const counts = {};

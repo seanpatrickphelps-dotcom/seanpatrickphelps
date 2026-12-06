@@ -151,12 +151,12 @@ input.n,select.n{font-family:var(--sans);text-align:center;padding:8px 4px;font-
 .mpace{color:#9BA2A6;font-size:13px;margin-top:2px}
 .cal .dow{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;font-family:var(--sans);font-size:8px;letter-spacing:.1em;color:var(--slate);text-align:center;margin-bottom:4px}
 .cal .grid2{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
-.cal .c{aspect-ratio:1;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--sans);font-size:11px;color:var(--slate);position:relative;background:#fff}
+.cal .c{aspect-ratio:1;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--sans);font-size:11px;color:var(--slate);position:relative;background:#fff;min-width:0;overflow:hidden}
 .cal .c.empty{border-color:transparent}
 .cal .c.today{outline:2px solid var(--night);outline-offset:-2px}
 .cal .c.has{cursor:pointer;color:#fff;font-weight:700}
 .cal .c.cardio{cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--glacier)}
-.cal .c .wd{font-size:8px;opacity:.85;margin-top:2px}
+.cal .c .wd{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;font-weight:600;letter-spacing:0;line-height:1;margin-top:1px;padding:0 1px;opacity:.95}
 .cal .c.open{background:repeating-linear-gradient(45deg,var(--slate),var(--slate) 4px,#7a828a 4px,#7a828a 8px);color:#fff}
 .cal .c .dot{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:var(--rust)}
 .cal .c[data-date]{cursor:pointer}
@@ -685,6 +685,23 @@ body.in #days .day .n.wd{width:54px;min-width:54px;flex:none;font-size:15px;font
 <script>
 const API = "/api";
 const DAYS = {1:"Bench Strength",2:"Heavy Pull",3:"Posterior Chain",4:"Bench Volume",5:"Athletic Pull"};
+const SPLIT_TAG = { push_a: "Push A", push_b: "Push B", pull_a: "Pull A", pull_b: "Pull B", legs_a: "Legs A", legs_b: "Legs B" };
+function sessionTag(s) {
+  if (!s) return "";
+  if (s.split_key && SPLIT_TAG[s.split_key]) return SPLIT_TAG[s.split_key];
+  if (s.modality === "cardio" || Number(s.workout_day) >= 21) return s.sport ? capWord(String(s.sport)) : "Cardio";
+  return `W${s.workout_day}`;
+}
+function sessionTitle(s) {
+  if (!s) return "";
+  if ((s.split_key && SPLIT_TAG[s.split_key]) || s.modality === "cardio" || Number(s.workout_day) >= 21) return sessionTag(s);
+  return DAYS[s.workout_day] || `Workout ${s.workout_day}`;
+}
+function sessionMeta(s) {
+  if (!s) return "";
+  if ((s.split_key && SPLIT_TAG[s.split_key]) || s.modality === "cardio" || Number(s.workout_day) >= 21) return sessionTag(s);
+  return `Workout ${s.workout_day}`;
+}
 const DAYNAME = {1:"Monday",2:"Tuesday",3:"Wednesday",4:"Thursday",5:"Friday"};
 let token = localStorage.getItem("train_token") || null;
 let refreshTok = localStorage.getItem("train_refresh") || null;
@@ -1572,9 +1589,12 @@ async function loadCal(month, opts = {}) {
   $("cal").innerHTML = `<div class="small">Loading</div>`;
   const d = await api("/train-next?month=" + requested);
   if (requested !== calMonth) return;
+  renderCalendar(d);
+}
+function renderCalendar(d) {
   const [y,m] = calMonth.split("-").map(Number);
   const first = new Date(y, m-1, 1), days = new Date(y, m, 0).getDate(), lead = first.getDay();
-  const byDate = {}; for (const s of d.days) (byDate[s.session_date] ||= []).push(s);
+  const byDate = {}; for (const s of d.days || []) (byDate[s.session_date] ||= []).push(s);
   const fed = {};
   const mealsBy = {};
   const hydBy = {};
@@ -1600,14 +1620,15 @@ async function loadCal(month, opts = {}) {
     const sel = state.foodDate === iso && iso !== today;
     const mark = s0 ? (cardioDay ? "cardio" : (open && !done.length ? "open" : "has")) : "";
     const cl = ["c", iso===today?"today":"", sel?"sel":"", mark, ate?"ate":""].filter(Boolean).join(" ");
-    const style = done.length && !cardioDay ? `background:${DAYCOL[s0.workout_day]};border-color:${DAYCOL[s0.workout_day]}` : "";
+    const col = s0 ? DAYCOL[s0.workout_day] : "";
+    const style = done.length && !cardioDay && col ? `background:${col};border-color:${col}` : "";
     const pain = ss.some(s=>s.pain>=3) ? `<span class="dot"></span>` : "";
-    const tag = s0 ? (cardioDay ? (s0.sport ? capWord(s0.sport) : "Cardio") : `W${s0.workout_day}`) : "";
+    const tag = sessionTag(s0);
     cells += `<div class="${cl}" style="${style}" data-date="${iso}" ${s0?`data-sid="${s0.id}"`:""}>${pain}${n}${tag?`<span class="wd">${esc(tag)}</span>`:""}</div>`;
   }
   const label = first.toLocaleDateString(undefined,{month:"long",year:"numeric"});
-  const finished = d.days.filter(s=>s.finished);
-  const bw = d.days.filter(s=>s.bodyweight).map(s=>s.bodyweight);
+  const finished = (d.days || []).filter(s=>s.finished);
+  const bw = (d.days || []).filter(s=>s.bodyweight).map(s=>s.bodyweight);
   const fedDays = new Set([...Object.keys(fed).filter(k => foodLogged(fed[k])), ...Object.keys(mealsBy)]);
   const fedCount = fedDays.size;
   const prevOk = !!adjacentHistoryMonth(calMonth, -1, today);
@@ -1651,8 +1672,8 @@ async function openSession(sid) {
   state.detailSid = sid;
   const d = await api("/train-next?session=" + sid);
   const s = d.session;
-  $("dMeta").textContent = `${s.session_date} · Workout ${s.workout_day}${s.finished?"":" · unfinished"}`;
-  $("dTitle").textContent = DAYS[s.workout_day] || `Workout ${s.workout_day}`;
+  $("dMeta").textContent = `${s.session_date} · ${sessionMeta(s)}${s.finished?"":" · unfinished"}`;
+  $("dTitle").textContent = sessionTitle(s);
   const bits = [s.bodyweight?`Bodyweight ${s.bodyweight}`:"", s.readiness?`Readiness ${s.readiness.toUpperCase()}`:"", s.deload?"Deload":""].filter(Boolean).join(" · ");
   $("dReadout").innerHTML = (bits?`<p class="lead">${bits}</p>`:"") + (s.readout?`<div class="readout">${s.readout.replace(/\n/g,"<br>")}</div>`:"");
   $("dBody").innerHTML = d.detail.map(x => {
@@ -3039,7 +3060,8 @@ $("finishBtn").onclick = async () => {
     await flushQueue();
     if (queueGet().length) throw new Error("Some sets are still unsaved. Get signal, wait for the retry, then finish.");
     const d = await post({ action:"finish", session_id: state.session.id });
-    $("readout").innerHTML = `<span class="serif">Workout ${state.day}, logged.</span>${d.readout.replace(/\n/g,"<br>")}`;
+    const loggedName = (state.block === "v3" || state.block === "cardio") ? ($("wTitle").textContent || sessionTitle(state.session) || "Workout") : `Workout ${state.day}`;
+    $("readout").innerHTML = `<span class="serif">${esc(loggedName)}, logged.</span>${d.readout.replace(/\n/g,"<br>")}`;
     $("nextList").innerHTML = d.next.map(n => `<div class="nrow"><div><div class="nm">${n.name}</div><div class="meta">${n.why||""}</div></div><div class="mono" style="white-space:nowrap">${n.load!=null?n.load:"bw"}${n.reps?" x "+n.reps:""}${n.seconds?" x "+n.seconds+"s":""}</div></div>`).join("");
     state.session = null; show("sDone");
   } catch (e) { say("Finish failed: " + e.message); }
@@ -3308,6 +3330,30 @@ function bootShot(name) {
     state.focusAt = 1;
     applyFocus();
     show("sWork");
+    return;
+  }
+  if (name === "cal") {
+    calMonth = "2026-12";
+    histView = "cal";
+    showPane("History");
+    $("monthList").hidden = true;
+    $("cal").hidden = false;
+    renderCalendar({
+      days: [
+        { id: 1, session_date: "2026-12-01", workout_day: 1, finished: true },
+        { id: 2, session_date: "2026-12-02", workout_day: 21, modality: "cardio", sport: "swim", finished: true },
+        { id: 3, session_date: "2026-12-03", workout_day: 11, split_key: "push_a", finished: true },
+        { id: 4, session_date: "2026-12-04", workout_day: 22, modality: "cardio", sport: "bike", finished: true },
+        { id: 5, session_date: "2026-12-05", workout_day: 2, finished: true },
+        { id: 60, session_date: "2026-12-06", workout_day: 13, split_key: "pull_a", finished: true },
+        { id: 7, session_date: "2026-12-07", workout_day: 23, modality: "cardio", sport: "run", finished: true },
+        { id: 8, session_date: "2026-12-08", workout_day: 15, split_key: "legs_a", finished: true },
+        { id: 9, session_date: "2026-12-09", workout_day: 14, split_key: "pull_b", finished: true },
+        { id: 10, session_date: "2026-12-10", workout_day: 12, split_key: "push_b", finished: true },
+        { id: 11, session_date: "2026-12-11", workout_day: 16, split_key: "legs_b", finished: true },
+      ],
+      nutrition: [], meals: [], hydration: [], streak: { count: 3 },
+    });
     return;
   }
   if (name === "week") {

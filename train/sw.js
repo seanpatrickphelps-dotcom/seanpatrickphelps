@@ -1,5 +1,5 @@
-// train-v35: the 70.3 picker fits the phone, and each row is one muscle group.
-const VERSION = "train-v35";
+// train-v36: calendar and history use the workout name (Pull A, Swim) instead of W13.
+const VERSION = "train-v36";
 const SHELL = ["/train/index.html", "/train/fonts/Geist-Variable.woff2", "/train/manifest.json", "/train/icon-192.png", "/train/icon-512.png"];
 
 self.addEventListener("install", (e) => {
