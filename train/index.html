@@ -489,13 +489,15 @@ body.in #paneToday .instrument{overflow:hidden;gap:0}
 .weighrow .btn{min-height:34px;font-size:14px}
 .rings.pair{justify-content:center;gap:22px}
 .rings.pair .ring{flex:0 1 132px}
-.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-.choice button,.sportpick button{border:0;border-radius:18px;background:#1A211F;color:#EFEEE7;font:600 18px/1.1 var(--sans);min-height:92px;cursor:pointer}
-.sportpick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.sportpick button{min-height:64px;font-size:16px}
-.choice button.on,.sportpick button.on{box-shadow:inset 0 0 0 1.5px #3E97BC}
-.planline{margin:8px 0 0;color:#C9CFCB;font-size:15px}
-.liftlist{margin:12px 0 0;color:#EFEEE7;font-size:16px;line-height:1.45}
+.choice,.sportpick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px;width:100%;max-width:100%;min-width:0}
+.choice button,.sportpick button{box-sizing:border-box;width:100%;max-width:100%;min-width:0;border:0;border-radius:14px;background:#1A211F;color:#EFEEE7;font:600 16px/1.15 var(--sans);min-height:48px;padding:10px 8px;cursor:pointer}
+.choice button{min-height:52px}
+.sportpick button{min-height:48px;font-size:15px}
+.choice button.on,.sportpick button.on{background:var(--snow);color:#17211F;box-shadow:none}
+#v3Start,#pickNext,#liftDetail{min-width:0;max-width:100%}
+.liftlist{margin:12px 0 0;color:#EFEEE7;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+.planline{margin:8px 0 0;color:#C9CFCB;font-size:15px;overflow-wrap:anywhere}
+body.in #sWork.on{min-width:0;width:100%;max-width:100%;overflow-x:hidden;overflow-y:auto;padding-bottom:24px}
 .rxrow{display:flex;gap:8px;margin-top:10px}
 .rxrow .btn{margin:0;min-height:40px;border-radius:999px}
 .weekhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 8px}
@@ -2347,7 +2349,7 @@ async function loadHome() {
   say("Ready");
 }
 
-const SPLIT_CYCLE = ["push_a", "pull_a", "legs_a", "push_b", "pull_b", "legs_b"];
+const LIFT_ROWS = ["push_a", "push_b", "pull_a", "pull_b", "legs_a", "legs_b"];
 function capWord(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ""; }
 function volumeHtml(weeks) {
   if (!weeks || !weeks.length) return "";
@@ -2456,12 +2458,18 @@ function liftQuery(key) {
   const gap = (name) => rings[name] && rings[name].ready ? `&${name}=${encodeURIComponent(rings[name].pct)}` : "";
   return `split=${encodeURIComponent(key)}&on=${on}&week=${week}${gap("arms")}${gap("trunk")}${gap("legs")}`;
 }
+function markPick(which) {
+  const root = $("v3Start");
+  if (!root) return;
+  root.querySelectorAll("[data-pick]").forEach((b) => b.classList.toggle("on", b.dataset.pick === which));
+}
 function showLiftMenu(selected) {
   const host = $("pickNext");
   if (!host) return;
+  markPick("lift");
   const suggested = state.planDay && state.planDay.lift;
   const labels = { push_a: "Push A", push_b: "Push B", pull_a: "Pull A", pull_b: "Pull B", legs_a: "Legs A", legs_b: "Legs B" };
-  host.innerHTML = `<div class="sportpick">${SPLIT_CYCLE.map((key) => `<button type="button" data-split="${key}" class="${key === (selected || suggested) ? "on" : ""}">${labels[key]}</button>`).join("")}</div><div id="liftDetail"></div>`;
+  host.innerHTML = `<div class="sportpick">${LIFT_ROWS.map((key) => `<button type="button" data-split="${key}" class="${key === (selected || suggested) ? "on" : ""}">${labels[key]}</button>`).join("")}</div><div id="liftDetail"></div>`;
   host.querySelectorAll("[data-split]").forEach((b) => b.onclick = () => showLiftPick(b.dataset.split));
   showLiftPick(selected || suggested || "push_a");
 }
@@ -2490,6 +2498,7 @@ function cardioKeyFor(sport) {
 }
 function showSportPick() {
   const prep = inPrep();
+  markPick("cardio");
   const suggested = prep && state.planDay ? (state.planDay.cardio === "brick" ? "bike" : state.planDay.cardio) : null;
   const sports = [["swim","Swim"],["bike","Bike"],["run","Run"]];
   const host = $("pickNext");
@@ -3248,6 +3257,8 @@ function bootShot(name) {
     state.planDay = { weekday: "Sat", lift: "push_a", lift_label: "Push A", cardio: "bike", cardio_title: "Long bike", cardio_key: "bike_long" };
     state.planPhase = "base";
     showChoice();
+    const lift = $("v3Start").querySelector("[data-pick=lift]");
+    if (lift) lift.classList.add("on");
     const host = $("pickNext");
     const labels = [["push_a", "Push A"], ["push_b", "Push B"], ["pull_a", "Pull A"], ["pull_b", "Pull B"], ["legs_a", "Legs A"], ["legs_b", "Legs B"]];
     host.innerHTML = `<div class="sportpick">${labels.map(([key, label]) => `<button type="button" data-split="${key}" class="${key === "push_a" ? "on" : ""}">${label}</button>`).join("")}</div><p class="planline">Push A. Chest. 6 lifts. Suggested for today.</p><div class="liftlist">Barbell Bench Press, 4 x 10, 8, 6, 6<br>Incline Dumbbell Press, 4 x 10-12<br>Machine Chest Press, 3 x 10-12<br>Cable Fly, 3 x 12-15<br>Overhead Triceps Extension, 3 x 12-15<br>Triceps Pushdown, 3 x 15-20</div><div class="rxrow"><button type="button" class="btn rust">Start</button></div>`;
