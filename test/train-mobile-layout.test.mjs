@@ -85,14 +85,20 @@ test("the today line stays the prescription instead of listing logged sets", () 
 test("calendar and history name a split or a sport instead of a W number", () => {
   assert.match(html, /pull_a: "Pull A"/);
   assert.match(html, /function sessionTag/);
-  assert.match(html, /const tag = sessionTag\(s0\)/);
+  assert.match(html, /shown\.map\(sessionTag\)/);
   assert.match(html, /sessionTitle\(s\)/);
   assert.match(html, /sessionMeta\(s\)/);
+  assert.match(html, /function sessionFamily/);
+  assert.match(html, /linear-gradient\(135deg, var\(--a\) 50%, var\(--b\) 50%\)/);
+  assert.match(html, /FAMCOL = \{ push: "#164E78", pull: "#4C3C78", legs: "#1E5C38", cardio: "#0C5C62", early: "#6A4A27" \}/);
+  assert.doesNotMatch(html, /FAMCOL = \{[^}]*#BC5E38/);
+  assert.doesNotMatch(html, /\.cal \.c\.fill[^{]*\{[^}]*rust/);
+  assert.match(html, /--rust:#BC5E38/);
   assert.match(html, /\.cal \.c\{[^}]*min-width:0/);
   assert.match(html, /\.cal \.c \.wd\{[^}]*white-space:nowrap/);
   assert.match(html, /\.cal \.c \.wd\{[^}]*font-size:9px/);
   const sw = readFileSync(new URL("../train/sw.js", import.meta.url), "utf8");
-  assert.match(sw, /const VERSION = "train-v36"/);
+  assert.match(sw, /const VERSION = "train-v37"/);
   const api = readFileSync(new URL("../api/train-next.js", import.meta.url), "utf8");
   assert.match(api, /modality,sport,split_key/);
   assert.equal(html.includes("\u2014"), false);

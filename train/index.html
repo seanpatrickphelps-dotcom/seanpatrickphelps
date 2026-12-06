@@ -155,14 +155,23 @@ input.n,select.n{font-family:var(--sans);text-align:center;padding:8px 4px;font-
 .cal .c.empty{border-color:transparent}
 .cal .c.today{outline:2px solid var(--night);outline-offset:-2px}
 .cal .c.has{cursor:pointer;color:#fff;font-weight:700}
-.cal .c.cardio{cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--glacier)}
-.cal .c .wd{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;font-weight:600;letter-spacing:0;line-height:1;margin-top:1px;padding:0 1px;opacity:.95}
-.cal .c.open{background:repeating-linear-gradient(45deg,var(--slate),var(--slate) 4px,#7a828a 4px,#7a828a 8px);color:#fff}
-.cal .c .dot{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:var(--rust)}
+.cal .c.cardio{cursor:pointer}
+.cal .c .face{display:flex;flex-direction:column;align-items:center;justify-content:center;max-width:100%;min-width:0;position:relative;z-index:1}
+.cal .c .n{line-height:1}
+.cal .c .wd{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;font-weight:600;letter-spacing:0;line-height:1;margin-top:1px;padding:0 1px}
+.cal .c.duo .wd{font-size:8px}
+.cal .c.fill,.cal .c.duo,body.in .cal .c.fill,body.in .cal .c.duo{color:var(--snow);font-weight:700}
+.cal .c.fill,body.in .cal .c.fill{background:var(--a);border-color:var(--a)}
+.cal .c.duo,body.in .cal .c.duo{background:linear-gradient(135deg, var(--a) 50%, var(--b) 50%);border-color:transparent}
+.cal .c.open::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg, transparent 0 3px, rgba(23,33,31,.4) 3px 6px);pointer-events:none}
+.cal .c .dot{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:var(--rust);box-shadow:0 0 0 1px var(--snow);z-index:2}
 .cal .c[data-date]{cursor:pointer}
-.cal .c.ate{box-shadow:inset 0 -3px 0 var(--braies)}
-.cal .c.has.ate,.cal .c.open.ate{box-shadow:inset 0 -3px 0 #fff}
+.cal .c .foodbar{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--braies);z-index:2}
+.cal .c.fill .foodbar,.cal .c.duo .foodbar{background:#fff}
 .cal .c.sel{outline:2px solid var(--braies);outline-offset:-2px}
+.cal .legend i.open{background:repeating-linear-gradient(135deg,#1E5C38 0 3px,#17211F 3px 6px)}
+.cal .legend i.pain{background:var(--rust);border-radius:50%}
+.cal .legend i.food{background:#24302c;box-shadow:inset 0 -3px 0 #fff}
 .swapfrom{font-family:var(--sans);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--glacier);margin-top:4px}
 .exacts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
 .swapb{background:#fff;border:1px solid var(--night);font-family:var(--sans);font-size:9px;letter-spacing:.12em;text-transform:uppercase;padding:8px 10px;min-height:44px;cursor:pointer;color:var(--night)}
@@ -221,6 +230,8 @@ body.in .day .l{font-size:16px;letter-spacing:.02em;margin:0;color:var(--snow);f
 body.in .day .n{font-size:22px;width:28px}
 body.in .cal{background:transparent;border:0;padding:0;margin-top:0;color:var(--snow);touch-action:pan-y}
 body.in .cal .c{background:#24302c;color:#b7beb8;border-color:#3c4c47}
+body.in .cal .c.today{outline-color:var(--snow)}
+body.in .cal .legend{color:#c5ccc8}
 body.in .cal .hd2 button{min-height:48px;min-width:48px;padding:0;display:grid;place-items:center;color:var(--snow);border:0;background:rgba(239,238,231,.08)}
 body.in .caltop button{color:var(--snow)}
 body.in .prehab,body.in .banner,body.in .swapbox,body.in .chips .c2{background:#24302c;color:var(--snow);border-color:#3c4c47}
@@ -701,6 +712,30 @@ function sessionMeta(s) {
   if (!s) return "";
   if ((s.split_key && SPLIT_TAG[s.split_key]) || s.modality === "cardio" || Number(s.workout_day) >= 21) return sessionTag(s);
   return `Workout ${s.workout_day}`;
+}
+function sessionFamily(s) {
+  if (!s) return "";
+  const key = s.split_key || "";
+  if (key.startsWith("push")) return "push";
+  if (key.startsWith("pull")) return "pull";
+  if (key.startsWith("legs")) return "legs";
+  if (s.modality === "cardio" || Number(s.workout_day) >= 21) return "cardio";
+  return "early";
+}
+const FAMCOL = { push: "#164E78", pull: "#4C3C78", legs: "#1E5C38", cardio: "#0C5C62", early: "#6A4A27" };
+function shownSessions(ss) {
+  const ordered = [...ss].sort((a, b) => {
+    const fin = (b.finished ? 1 : 0) - (a.finished ? 1 : 0);
+    if (fin) return fin;
+    return (sessionFamily(a) === "cardio") - (sessionFamily(b) === "cardio");
+  });
+  const shown = [];
+  for (const s of ordered) {
+    if (shown.length >= 2) break;
+    if (shown.some((x) => sessionFamily(x) === sessionFamily(s) && sessionTag(x) === sessionTag(s))) continue;
+    shown.push(s);
+  }
+  return shown;
 }
 const DAYNAME = {1:"Monday",2:"Tuesday",3:"Wednesday",4:"Thursday",5:"Friday"};
 let token = localStorage.getItem("train_token") || null;
@@ -1470,7 +1505,6 @@ function cardHtml(c) {
     <div class="row2">${chg}${c.best_label?`<span class="kv"><b>${c.best_label}</b>best actual</span>`:""}${c.next_milestone?`<span class="kv"><b>${c.next_milestone}</b>next milestone</span>`:""}<span class="kv"><b>${fmt(c.goal_label||c.goal)}</b>goal${c.goal_date?" by "+c.goal_date:""}</span>${c.projected?`<span class="kv"><b>${c.projected}</b>projected</span>`:""}</div>
     ${series}${miles}</div>`;
 }
-const DAYCOL = {1:"var(--rust)",2:"var(--glacier)",3:"var(--teton)",4:"var(--rust)",5:"var(--glacier)"};
 const HISTORY_START = "2026-09";
 let calMonth = null;
 let histView = "list";
@@ -1613,18 +1647,19 @@ function renderCalendar(d) {
     state.mealsByDate[iso] = mealsBy[iso] || [];
     state.hydrationByDate[iso] = Object.prototype.hasOwnProperty.call(hydBy, iso) ? hydBy[iso] : null;
     const ss = byDate[iso] || [];
-    const done = ss.filter(s=>s.finished), open = ss.find(s=>!s.finished);
-    const s0 = done[0] || open;
-    const cardioDay = !!(s0 && (s0.modality === "cardio" || Number(s0.workout_day) >= 21));
+    const shown = shownSessions(ss);
+    const s0 = shown[0];
+    const duo = shown.length === 2 && sessionFamily(shown[0]) !== sessionFamily(shown[1]);
     const ate = foodLogged(fed[iso]) || (mealsBy[iso] || []).length > 0;
     const sel = state.foodDate === iso && iso !== today;
-    const mark = s0 ? (cardioDay ? "cardio" : (open && !done.length ? "open" : "has")) : "";
-    const cl = ["c", iso===today?"today":"", sel?"sel":"", mark, ate?"ate":""].filter(Boolean).join(" ");
-    const col = s0 ? DAYCOL[s0.workout_day] : "";
-    const style = done.length && !cardioDay && col ? `background:${col};border-color:${col}` : "";
+    const unfinished = !!s0 && !ss.some(s => s.finished);
+    const mark = s0 ? (duo ? "duo" : "fill") : "";
+    const cl = ["c", iso===today?"today":"", sel?"sel":"", mark, unfinished?"open":"", ate?"ate":""].filter(Boolean).join(" ");
+    const style = s0 ? `--a:${FAMCOL[sessionFamily(s0)]};${duo ? `--b:${FAMCOL[sessionFamily(shown[1])]}` : ""}` : "";
     const pain = ss.some(s=>s.pain>=3) ? `<span class="dot"></span>` : "";
-    const tag = sessionTag(s0);
-    cells += `<div class="${cl}" style="${style}" data-date="${iso}" ${s0?`data-sid="${s0.id}"`:""}>${pain}${n}${tag?`<span class="wd">${esc(tag)}</span>`:""}</div>`;
+    const tags = shown.map(sessionTag).filter(Boolean).map(t => `<span class="wd">${esc(t)}</span>`).join("");
+    const food = ate ? `<span class="foodbar"></span>` : "";
+    cells += `<div class="${cl}" style="${style}" data-date="${iso}" ${s0?`data-sid="${s0.id}"`:""}>${pain}<span class="face"><span class="n">${n}</span>${tags}</span>${food}</div>`;
   }
   const label = first.toLocaleDateString(undefined,{month:"long",year:"numeric"});
   const finished = (d.days || []).filter(s=>s.finished);
@@ -1636,7 +1671,7 @@ function renderCalendar(d) {
   $("cal").innerHTML = `<div class="caltop"><button type="button" id="calBack">Months</button></div><div class="hd2"><button type="button" data-nav="-1" aria-label="Previous month" ${prevOk?"":"disabled"}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5L9 12l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="m">${label}</span><button type="button" data-nav="1" aria-label="Next month" ${nextOk?"":"disabled"}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.5L15 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="dow"><div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div></div>
     <div class="grid2">${cells}</div>
-    <div class="legend"><span><i style="background:var(--rust)"></i>Bench, 1 and 4</span><span><i style="background:var(--glacier)"></i>Pull, 2 and 5</span><span><i style="background:var(--teton)"></i>Posterior, 3</span><span><i style="background:var(--slate)"></i>Unfinished</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--glacier)"></i>Cardio</span><span><i style="background:var(--rust);border-radius:50%"></i>Pain 3+</span><span><i style="background:var(--braies)"></i>Food logged</span></div>
+    <div class="legend"><span><i style="background:${FAMCOL.push}"></i>Push</span><span><i style="background:${FAMCOL.pull}"></i>Pull</span><span><i style="background:${FAMCOL.legs}"></i>Legs</span><span><i style="background:${FAMCOL.cardio}"></i>Cardio</span><span><i style="background:${FAMCOL.early}"></i>W days</span><span><i class="open"></i>Unfinished</span><span><i class="pain"></i>Pain 3+</span><span><i class="food"></i>Food logged</span></div>
     <div class="sum">${finished.length} session${finished.length===1?"":"s"} this month${bw.length?` · bodyweight ${bw[0]} to ${bw.at(-1)}`:""}${d.streak?.count?` · ${d.streak.count} in a row`:""}${fedCount?` · food on ${fedCount} day${fedCount===1?"":"s"}`:""}</div>`;
   $("calBack").onclick = () => showMonthList();
   $("cal").querySelectorAll("[data-nav]").forEach(b => b.onclick = () => { if (!b.disabled) nudgeMonth(Number(b.dataset.nav)); });
@@ -3348,11 +3383,15 @@ function bootShot(name) {
         { id: 60, session_date: "2026-12-06", workout_day: 13, split_key: "pull_a", finished: true },
         { id: 7, session_date: "2026-12-07", workout_day: 23, modality: "cardio", sport: "run", finished: true },
         { id: 8, session_date: "2026-12-08", workout_day: 15, split_key: "legs_a", finished: true },
+        { id: 81, session_date: "2026-12-08", workout_day: 23, modality: "cardio", sport: "run", finished: true },
         { id: 9, session_date: "2026-12-09", workout_day: 14, split_key: "pull_b", finished: true },
         { id: 10, session_date: "2026-12-10", workout_day: 12, split_key: "push_b", finished: true },
         { id: 11, session_date: "2026-12-11", workout_day: 16, split_key: "legs_b", finished: true },
+        { id: 12, session_date: "2026-12-12", workout_day: 11, split_key: "push_a", finished: false },
+        { id: 13, session_date: "2026-12-13", workout_day: 21, modality: "cardio", sport: "swim", finished: true, pain: 3 },
+        { id: 15, session_date: "2026-12-15", workout_day: 3, finished: true },
       ],
-      nutrition: [], meals: [], hydration: [], streak: { count: 3 },
+      nutrition: [], meals: [{ id: 1, log_date: "2026-12-06", items: "eggs" }, { id: 2, log_date: "2026-12-01", items: "oats" }], hydration: [], streak: { count: 3 },
     });
     return;
   }

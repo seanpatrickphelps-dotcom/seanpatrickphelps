@@ -1,5 +1,5 @@
-// train-v36: calendar and history use the workout name (Pull A, Swim) instead of W13.
-const VERSION = "train-v36";
+// train-v37: calendar days are filled by workout type, and a two-session day is split.
+const VERSION = "train-v37";
 const SHELL = ["/train/index.html", "/train/fonts/Geist-Variable.woff2", "/train/manifest.json", "/train/icon-192.png", "/train/icon-512.png"];
 
 self.addEventListener("install", (e) => {
