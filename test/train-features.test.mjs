@@ -151,6 +151,25 @@ test("a real 4x4 still progresses, and the heavy single stays beside it", () => 
   assert.equal(out.heavy.load, 215);
 });
 
+test("a 10 lb progress step is not rounded back onto the same weight", () => {
+  const shrug = { id: 34, name: "Shrug", kind: "double", unilateral: false, sets: 3, rep_low: 10, rep_high: 12, increment: 10, start_load: 40 };
+  const hist = [{ session_date: "2026-11-30", sets: [work(90, 15), work(90, 15), work(90, 15)] }];
+  const out = suggest(shrug, hist, {});
+  assert.equal(out.status, "progress");
+  assert.equal(out.load, 100);
+  assert.equal(out.reps, 10);
+  assert.match(out.why, /Up 10/);
+});
+
+test("a 5 lb progress step still lands on the next load", () => {
+  const press = { id: 2, name: "Incline Dumbbell Press", kind: "double", sets: 3, rep_low: 8, rep_high: 10, increment: 5, start_load: 40 };
+  const hist = [{ session_date: "2026-12-05", sets: [work(110, 10), work(110, 10), work(110, 10)] }];
+  const out = suggest(press, hist, {});
+  assert.equal(out.status, "progress");
+  assert.equal(out.load, 115);
+  assert.equal(out.reps, 8);
+});
+
 test("a shorter workout holds the weight instead of counting as a miss", () => {
   const hist = [{ session_date: "2026-10-01", sets: [work(100, 6), work(100, 6)] }];
   const out = suggest(planned, hist, {});
