@@ -1,5 +1,5 @@
-// train-v35: the 70.3 picker fits the phone, and each row is one muscle group.
-const VERSION = "train-v35";
+// train-v37: calendar days are filled by workout type, and a two-session day is split.
+const VERSION = "train-v37";
 const SHELL = ["/train/index.html", "/train/fonts/Geist-Variable.woff2", "/train/manifest.json", "/train/icon-192.png", "/train/icon-512.png"];
 
 self.addEventListener("install", (e) => {
