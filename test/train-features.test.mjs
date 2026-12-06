@@ -121,6 +121,36 @@ test("pain on the substitute is not hidden", () => {
   assert.ok(out.load != null && out.load < 50);
 });
 
+test("a warm-up ramp under a finished single is not a missed 4x4", () => {
+  const bench = { id: 1, name: "Barbell Bench Press", kind: "primary", sets: 4, rep_low: 4, rep_high: 4, increment: 5, start_load: 150, heavy_offset: 15 };
+  const today = [{ session_date: "2026-12-05", sets: [
+    work(165, 4), work(185, 1), work(205, 1), work(215, 1),
+    work(225, 1, { set_kind: "heavy", rir: 1, pain: 1 }),
+  ] }];
+  const out = suggest(bench, today, {});
+  assert.equal(out.status, "progress");
+  assert.equal(out.light, "green");
+  assert.equal(out.load, 215);
+  assert.equal(out.reps, 4);
+  assert.equal(out.heavy.load, 230);
+  assert.match(out.why, /225 x 1/);
+  assert.match(out.why, /warm-up/);
+  assert.doesNotMatch(out.why, /Reducing|missed/i);
+});
+
+test("a real 4x4 still progresses, and the heavy single stays beside it", () => {
+  const bench = { id: 1, name: "Barbell Bench Press", kind: "primary", sets: 4, rep_low: 4, rep_high: 4, increment: 5, start_load: 150, heavy_offset: 15 };
+  const today = [{ session_date: "2026-12-01", sets: [
+    work(135, 5),
+    work(195, 4), work(195, 4), work(195, 4), work(195, 4),
+    work(210, 2, { set_kind: "heavy", rir: 1 }),
+  ] }];
+  const out = suggest(bench, today, {});
+  assert.equal(out.status, "progress");
+  assert.equal(out.load, 200);
+  assert.equal(out.heavy.load, 215);
+});
+
 test("a shorter workout holds the weight instead of counting as a miss", () => {
   const hist = [{ session_date: "2026-10-01", sets: [work(100, 6), work(100, 6)] }];
   const out = suggest(planned, hist, {});

@@ -407,6 +407,8 @@ body.focus .set.checked .sum{display:flex}
 body.focus .set.active{margin-top:auto;flex:none}
 body.focus .set.active .card{display:block;animation:glidein .35s ease}
 body.focus .glide .complete{min-height:44px;margin-top:2px}
+body.focus .glide .setacts{display:grid;grid-template-columns:0.72fr 1.28fr;gap:8px;margin-top:2px}
+body.focus .glide .setacts .btn{margin-top:0;min-height:44px}
 .glide .pair{display:flex;flex-direction:column;gap:0}
 .glide .pair>div{text-align:center}
 .glide .lbl{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#9BA2A6;margin:0;text-align:center}
@@ -852,6 +854,7 @@ $("exList").addEventListener("click", (e) => {
   if (fig) { openPad(row, fig.dataset.fig); return; }
   const pill = e.target.closest("[data-pill]");
   if (pill) { setField(row, pill.dataset.field, pill.dataset.pill); return; }
+  if (e.target.closest(".warmset")) { row.dataset.kind = "warm"; completeSet(row); return; }
   if (e.target.closest(".complete")) completeSet(row);
 });
 let padTarget = null;
@@ -937,7 +940,8 @@ function syncGlide(row) {
     const painEl = fieldEl(row, "pain");
     const rirBit = rir && rir.value !== "" ? ` @${rir.value}` : "";
     const painBit = painEl && painEl.value !== "" && Number(painEl.value) > 0 ? ` p${painEl.value}` : "";
-    sum.textContent = `${side}${core}${rirBit}${painBit}`.trim();
+    const warm = (row.dataset.kind || "work") === "warm" ? "W " : "";
+    sum.textContent = `${warm}${side}${core}${rirBit}${painBit}`.trim();
     const chip = row.querySelector(".sum");
     if (chip) {
       const bits = [n && `Set ${n}`, lv && `${lv} lb`, rv && (unit ? `${rv} seconds` : `${rv} reps`), av && `assist ${av}`, rir && rir.value !== "" && `RIR ${rir.value}`].filter(Boolean);
@@ -951,7 +955,7 @@ function ensureGlide(row) {
   const repField = fieldEl(row, "secs") ? "secs" : "reps";
   const pills = (field) => [0,1,2,3,4,5].map(n => `<button type="button" data-pill="${n}" data-field="${field}">${n}</button>`).join("");
   const dial = (field, step, label) => `<div><div class="lbl">${label}</div><div class="dial"><button type="button" class="step" data-step="-${step}" data-field="${field}" aria-label="Decrease ${label}">-</button><button type="button" class="fig" data-fig="${field}">0</button><button type="button" class="step" data-step="${step}" data-field="${field}" aria-label="Increase ${label}">+</button></div></div>`;
-  row.insertAdjacentHTML("beforeend", `<div class="glide"><button type="button" class="sum"><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sumt"></span></button><div class="card"><div class="pair">${hasLoad ? dial("load", 1, "Weight") : ""}${dial(repField, 1, repField === "secs" ? "Seconds" : "Reps")}</div><div class="lbl">RIR</div><div class="pills">${pills("rir")}</div><div class="lbl">Pain</div><div class="pills">${pills("pain")}</div><button type="button" class="btn rust complete">Complete set</button></div></div>`);
+  row.insertAdjacentHTML("beforeend", `<div class="glide"><button type="button" class="sum"><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sumt"></span></button><div class="card"><div class="pair">${hasLoad ? dial("load", 1, "Weight") : ""}${dial(repField, 1, repField === "secs" ? "Seconds" : "Reps")}</div><div class="lbl">RIR</div><div class="pills">${pills("rir")}</div><div class="lbl">Pain</div><div class="pills">${pills("pain")}</div><div class="setacts"><button type="button" class="btn ghost warmset">Warm-up</button><button type="button" class="btn rust complete">Complete set</button></div></div></div>`);
 }
 function layoutSets(markSaved) {
   if (!document.body.classList.contains("focus")) return;
@@ -1089,6 +1093,7 @@ function spreadNextDefaults(sourceRow, prev) {
 }
 function editorTitle(row) {
   if ((row.dataset.kind || "work") === "heavy") return "Heavy set";
+  if (row.dataset.kind === "warm") return "Warm-up";
   if (row.dataset.kind === "benchmark") return "Max set";
   return `Set ${row.dataset.set}${row.dataset.side ? " " + row.dataset.side : ""}`;
 }
@@ -1650,7 +1655,8 @@ async function openSession(sid) {
   $("dReadout").innerHTML = (bits?`<p class="lead">${bits}</p>`:"") + (s.readout?`<div class="readout">${s.readout.replace(/\n/g,"<br>")}</div>`:"");
   $("dBody").innerHTML = d.detail.map(x => {
     const rows = x.sets.map(t => {
-      const label = `${t.set_kind!=="work"?`${t.set_kind==="heavy"?"HVY":"MAX"} `:""}${t.side?t.side+" ":""}${t.load!=null?t.load+"x":""}${t.reps??(t.seconds+"s")}${t.assist_load?` (assist ${t.assist_load})`:""}${t.rir!=null?` @${t.rir}`:""}${t.pain?` pain ${t.pain}`:""}`;
+      const kind = t.set_kind === "heavy" ? "HVY " : t.set_kind === "benchmark" ? "MAX " : t.set_kind === "warm" ? "WARM " : "";
+      const label = `${kind}${t.side?t.side+" ":""}${t.load!=null?t.load+"x":""}${t.reps??(t.seconds+"s")}${t.assist_load?` (assist ${t.assist_load})`:""}${t.rir!=null?` @${t.rir}`:""}${t.pain?` pain ${t.pain}`:""}`;
       return `<button type="button" class="histset" data-set-id="${t.id}">${label}</button>`;
     }).join(` <span>·</span> `);
     const st = x.stats;
