@@ -8,7 +8,7 @@
 //   { action:"swap",   session_id, planned_exercise_id, replacement_name|null }  -> { suggestion }
 //   { action:"nutrition", date, calories, protein, carbs, fat }                  -> { nutrition }
 import { json, db, requireUser, ensureSeeded, suggest, historyByExercise, readiness, sessionStats, buildSlotSuggestion, substitutionOptions, normalizeName, replacementKind, cleanMacro, migrationError, saveSetRow, editSetPatch, setGroupQuery, renumberPlan, publicSet, chicagoDate } from "../lib/train.js";
-import { benchUnlockFromSet, cleanCardio, splitByKey, workoutDayFor, matchSplit, v3MigrationMessage, adaptSplit, playbookSwap, namesForSplit } from "../lib/train-v3.js";
+import { benchUnlockFromSet, cleanCardio, splitByKey, workoutDayFor, matchSplit, v3MigrationMessage, adaptSplit, playbookSwap, namesForSplit, progressStrength, historyForWorkout } from "../lib/train-v3.js";
 import { PERSONA, VOICE } from "../lib/coach-kb.js";
 
 export default async function handler(req, res) {
@@ -128,10 +128,13 @@ export default async function handler(req, res) {
       const exercises = wanted
         ? matchSplit(all, split).map((slot) => slot.exercise).filter(Boolean)
         : all.filter((e) => e.workout_day === sess.workout_day && !e.is_library);
-      const sets = await db(`sets?user_id=eq.${uid}&select=*,sessions(session_date,finished)&order=logged_at.desc&limit=1500`);
+      const sets = await db(`sets?user_id=eq.${uid}&select=*,sessions(session_date,finished,split_key)&order=logged_at.desc&limit=1500`);
       const hist = historyByExercise(sets.filter((s) => s.sessions?.finished));
       const strengthBench = hist[all.find((e) => e.name === "Barbell Bench Press" && !e.is_library)?.id] || [];
-      const next = exercises.map((ex) => suggest(ex, (hist[ex.id] || []).slice(0, 3), { strengthBench }));
+      const next = exercises.map((ex) => {
+        const rows = historyForWorkout(hist[ex.id], sess.split_key).slice(0, 3);
+        return sess.split_key ? progressStrength(ex, rows, { strengthBench }) : suggest(ex, rows, { strengthBench });
+      });
       let swaps = [];
       try { swaps = await db(`session_swaps?user_id=eq.${uid}&session_id=eq.${sid}&select=planned_exercise_id,replacement_exercise_id`); }
       catch (e) { const msg = migrationError(e); if (!msg) throw e; }

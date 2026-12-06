@@ -1527,7 +1527,7 @@ function renderMonthList() {
   const rows = state.liftingMonths || [];
   const chart = volumeHtml(state.volumeWeeks) + scansChartHtml(state.scans || []);
   const list = rows.length
-    ? `<p class="quiet histnote">Five lifting days each week.</p><div class="mlist">${rows.map(monthRowHtml).join("")}</div>`
+    ? `<p class="quiet histnote">${state.v3 && state.v3.active ? "Three lifting sessions each week." : "Five lifting days each week."}</p>${state.v3 && state.v3.lift_week ? `<p class="quiet histnote">This week: ${state.v3.lift_week.done} of ${state.v3.lift_week.goal}.</p>` : ""}<div class="mlist">${rows.map(monthRowHtml).join("")}</div>`
     : (chart ? "" : `<div class="small">Loading</div>`);
   el.innerHTML = chart + list;
   el.querySelectorAll("[data-month]").forEach(b => b.onclick = () => loadCal(b.dataset.month, { show: true }).catch(() => { $("cal").innerHTML = `<div class="small">Calendar unavailable.</div>`; say("Calendar unavailable"); }));
@@ -2390,12 +2390,15 @@ function renderWeek() {
   const preview = !(state.v3 && state.v3.active);
   $("dash").style.display = "none";
   const rows = week.days.map((day) => {
-    const title = day.race ? "Muncie 70.3" : [day.lift_label, day.cardio_title].filter(Boolean).join(" · ") || "Rest";
+    const title = day.race ? "Muncie 70.3" : [day.lift_label, day.cardio_title].filter(Boolean).join(preview ? " · " : " or ") || "Rest";
+    const hint = preview || day.race || day.before || day.off ? "" : "<small>Suggested. You choose.</small>";
     const cls = ["day", day.date === today ? "today" : ""].filter(Boolean).join(" ");
-    return `<div class="${cls}" role="button" tabindex="0" data-date="${day.date}"><div class="n wd">${day.weekday}</div><div class="l">${esc(title)}${day.before ? "<small>Before the start</small>" : ""}</div></div>`;
+    return `<div class="${cls}" role="button" tabindex="0" data-date="${day.date}"><div class="n wd">${day.weekday}</div><div class="l">${esc(title)}${hint}${day.before ? "<small>Before the start</small>" : ""}</div></div>`;
   }).join("");
+  const wk = !preview && state.v3 && state.v3.lift_week ? state.v3.lift_week : null;
+  const goal = wk ? `<p class="planline">${wk.done} of ${wk.goal} lifts this week</p>` : "";
   const prep = preview ? `<button type="button" class="btn ghost" id="closePreview">Back to the bench block</button><button type="button" class="btn rust" id="startPrep">Start 70.3 prep</button>` : "";
-  $("days").innerHTML = `<div class="weekhead"><button type="button" id="weekPrev" aria-label="Previous week">Prev</button><div><div class="mono">Week ${week.week} · ${capWord(week.phase)}</div><div class="planline">${preview ? "Preview. Prep has not started." : "Muncie · Jul 10, 2027"}</div></div><button type="button" id="weekNext" aria-label="Next week">Next</button></div>${rows}${prep}`;
+  $("days").innerHTML = `<div class="weekhead"><button type="button" id="weekPrev" aria-label="Previous week">Prev</button><div><div class="mono">Week ${week.week} · ${capWord(week.phase)}</div><div class="planline">${preview ? "Preview. Prep has not started." : "Muncie · Jul 10, 2027"}</div>${goal}</div><button type="button" id="weekNext" aria-label="Next week">Next</button></div>${rows}${prep}`;
   $("weekPrev").onclick = () => { state.weekShift = (state.weekShift || 0) - 1; renderWeek(); };
   $("weekNext").onclick = () => { state.weekShift = (state.weekShift || 0) + 1; renderWeek(); };
   $("days").querySelectorAll(".day").forEach((el) => el.onclick = () => openPlanDate(el.dataset.date));
@@ -2425,7 +2428,7 @@ function showChoice() {
   const day = state.planDay;
   const prep = inPrep();
   const bits = [day && day.lift_label, day && day.cardio_title].filter(Boolean);
-  const line = !prep ? "Bench block. Log a swim, bike, or run for the 70.3 estimate. Lifting stays on the five days." : (!day || day.off || !bits.length ? "Today is open. Pick lifting or cardio." : `Today is ${bits.join(" and ")}.`);
+  const line = !prep ? "Bench block. Log a swim, bike, or run for the 70.3 estimate. Lifting stays on the five days." : (!day || day.off || !bits.length ? "Pick a lift or a cardio session." : `Suggested: ${bits.join(" or ")}. You choose the workout.`);
   $("v3Start").hidden = false;
   $("startBox").style.display = "none";
   $("wTitle").textContent = prep ? "Today" : "Cardio";
@@ -2437,7 +2440,7 @@ function showChoice() {
   $("v3Start").querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => {
     if (b.dataset.pick === "lift") {
       if (!prep) { show("sHome"); renderTrain(); return; }
-      showLiftPick(day && day.lift || state.v3?.suggestion?.lift || "push_a");
+      showLiftMenu(day && day.lift || state.v3?.suggestion?.lift || "push_a");
       return;
     }
     showSportPick();
@@ -2453,28 +2456,45 @@ function liftQuery(key) {
   const gap = (name) => rings[name] && rings[name].ready ? `&${name}=${encodeURIComponent(rings[name].pct)}` : "";
   return `split=${encodeURIComponent(key)}&on=${on}&week=${week}${gap("arms")}${gap("trunk")}${gap("legs")}`;
 }
+function showLiftMenu(selected) {
+  const host = $("pickNext");
+  if (!host) return;
+  const suggested = state.planDay && state.planDay.lift;
+  const labels = { push_a: "Push A", push_b: "Push B", pull_a: "Pull A", pull_b: "Pull B", legs_a: "Legs A", legs_b: "Legs B" };
+  host.innerHTML = `<div class="sportpick">${SPLIT_CYCLE.map((key) => `<button type="button" data-split="${key}" class="${key === (selected || suggested) ? "on" : ""}">${labels[key]}</button>`).join("")}</div><div id="liftDetail"></div>`;
+  host.querySelectorAll("[data-split]").forEach((b) => b.onclick = () => showLiftPick(b.dataset.split));
+  showLiftPick(selected || suggested || "push_a");
+}
 async function showLiftPick(key) {
   say("Loading");
   const d = await api("/train-next?" + liftQuery(key));
   state.liftDraft = d;
-  const host = $("pickNext");
+  const menu = $("pickNext");
+  if (menu) menu.querySelectorAll("[data-split]").forEach((b) => b.classList.toggle("on", b.dataset.split === d.split.key));
+  const host = $("liftDetail") || $("pickNext");
   if (!host) return;
   const lag = d.split && d.split.lag ? ` ${capWord(d.split.lag)} is behind on the scan, so one slot moves that way.` : "";
-  host.innerHTML = `<p class="planline">${esc(d.split.label)}. ${esc(d.split.title || "")}. ${d.exercises.length} lifts.${esc(lag)}</p><div class="liftlist">${d.exercises.map((ex) => `${esc(ex.name)}${ex.scheme ? ", " + esc(ex.scheme) : ""}`).join("<br>")}</div><div class="rxrow"><button type="button" class="btn ghost" id="otherSplit">Other day</button><button type="button" class="btn rust" id="beginLift">Start</button></div>`;
-  $("otherSplit").onclick = () => {
-    const i = SPLIT_CYCLE.indexOf(d.split.key);
-    showLiftPick(SPLIT_CYCLE[(i + 1) % SPLIT_CYCLE.length]);
-  };
+  const suggested = state.planDay && state.planDay.lift === d.split.key ? " Suggested for today." : "";
+  host.innerHTML = `<p class="planline">${esc(d.split.label)}. ${esc(d.split.title || "")}. ${d.exercises.length} lifts.${esc(suggested)}${esc(lag)}</p><div class="liftlist">${d.exercises.map((ex) => `${esc(ex.name)}${ex.scheme ? ", " + esc(ex.scheme) : ""}`).join("<br>")}</div><div class="rxrow"><button type="button" class="btn rust" id="beginLift">Start</button></div>`;
   $("beginLift").onclick = () => beginLift(d.split.key);
   say("Ready");
 }
+function cardioKeyFor(sport) {
+  const day = state.planDay;
+  const phase = state.planPhase || "base";
+  if (day && day.cardio === sport && day.cardio_key && !String(day.cardio_key).startsWith("brick")) return day.cardio_key;
+  if (phase === "taper") return `${sport}_open`;
+  if (phase === "peak") return sport === "bike" ? "bike_tempo" : sport === "run" ? "run_tempo" : "swim_tempo";
+  if (phase === "build" && sport === "bike") return "bike_endurance";
+  return `${sport}_easy`;
+}
 function showSportPick() {
   const prep = inPrep();
-  const suggested = prep && state.planDay && state.planDay.cardio;
-  const sports = prep ? [["swim","Swim"],["bike","Bike"],["run","Run"],["brick","Brick"]] : [["swim","Swim"],["bike","Bike"],["run","Run"]];
+  const suggested = prep && state.planDay ? (state.planDay.cardio === "brick" ? "bike" : state.planDay.cardio) : null;
+  const sports = [["swim","Swim"],["bike","Bike"],["run","Run"]];
   const host = $("pickNext");
   host.innerHTML = `<div class="sportpick">${sports.map(([k, label]) => `<button type="button" data-sport="${k}" class="${suggested === k ? "on" : ""}">${label}</button>`).join("")}</div>`;
-  host.querySelectorAll("[data-sport]").forEach((b) => b.onclick = () => showCardioPreview(b.dataset.sport, prep ? (b.dataset.sport === suggested ? state.planDay.cardio_key : "") : `${b.dataset.sport}_easy`));
+  host.querySelectorAll("[data-sport]").forEach((b) => b.onclick = () => showCardioPreview(b.dataset.sport, prep ? cardioKeyFor(b.dataset.sport) : `${b.dataset.sport}_easy`));
 }
 async function showCardioPreview(sport, key) {
   say("Loading");
@@ -3196,6 +3216,49 @@ function bootShot(name) {
     $("dBody").innerHTML = `<div class="exblock" data-ex="1"><div class="nm">Barbell Bench Press</div><div class="sets2"><button type="button" class="histset">205x5 @2</button> <span>·</span> <button type="button" class="histset">205x4 @2</button></div><div class="exacts"><button type="button" class="swapb removehist">Remove</button></div><div class="histask"><p class="ask">Delete this set?</p><div class="askrow"><button type="button" class="btn ghost">Keep</button><button type="button" class="btn danger">Delete</button></div></div></div>`;
     $("dFood").innerHTML = "";
     show("sDetail");
+    return;
+  }
+  if (name === "prep") {
+    state.v3.active = true;
+    state.v3.phase = "ironman";
+    state.v3.lift_week = { done: 2, goal: 3, met: false };
+    const today = chicagoToday();
+    const dt = new Date(today + "T00:00:00Z");
+    const delta = dt.getUTCDay() === 0 ? -6 : 1 - dt.getUTCDay();
+    const start = new Date(dt.getTime() + delta * 86400000);
+    const iso = (d) => d.toISOString().slice(0, 10);
+    const names = [["Mon", "Push A", "Easy swim", "push_a", "swim"], ["Tue", null, "Steady bike", null, "bike"], ["Wed", "Pull A", "Easy run", "pull_a", "run"], ["Thu", null, "Swim drills", null, "swim"], ["Fri", "Legs A", null, "legs_a", null], ["Sat", null, "Long bike", null, "bike"], ["Sun", null, "Long run", null, "run"]];
+    const days = names.map((row, i) => ({ date: iso(new Date(start.getTime() + i * 86400000)), weekday: row[0], lift_label: row[1], cardio_title: row[2], lift: row[3], cardio: row[4], before: false, race: false, off: !row[1] && !row[2] }));
+    state.v3.plan = { weeks: [{ week: 4, phase: "base", days }] };
+    state.weekShift = 0;
+    showPane("Train");
+    renderWeek();
+    show("sHome");
+    return;
+  }
+  if (name === "prepchoice") {
+    state.v3.active = true;
+    state.planDay = { weekday: "Sat", lift: null, lift_label: null, cardio: "bike", cardio_title: "Long bike", cardio_key: "bike_long" };
+    state.planPhase = "base";
+    showChoice();
+    return;
+  }
+  if (name === "preplift") {
+    state.v3.active = true;
+    state.planDay = { weekday: "Sat", lift: "push_a", lift_label: "Push A", cardio: "bike", cardio_title: "Long bike", cardio_key: "bike_long" };
+    state.planPhase = "base";
+    showChoice();
+    const host = $("pickNext");
+    const labels = [["push_a", "Push A"], ["push_b", "Push B"], ["pull_a", "Pull A"], ["pull_b", "Pull B"], ["legs_a", "Legs A"], ["legs_b", "Legs B"]];
+    host.innerHTML = `<div class="sportpick">${labels.map(([key, label]) => `<button type="button" data-split="${key}" class="${key === "push_a" ? "on" : ""}">${label}</button>`).join("")}</div><p class="planline">Push A. Chest. 6 lifts. Suggested for today.</p><div class="liftlist">Barbell Bench Press, 4 x 10, 8, 6, 6<br>Incline Dumbbell Press, 4 x 10-12<br>Machine Chest Press, 3 x 10-12<br>Cable Fly, 3 x 12-15<br>Overhead Triceps Extension, 3 x 12-15<br>Triceps Pushdown, 3 x 15-20</div><div class="rxrow"><button type="button" class="btn rust">Start</button></div>`;
+    return;
+  }
+  if (name === "prepcardio") {
+    state.v3.active = true;
+    state.planDay = { weekday: "Sat", lift: null, cardio: "bike", cardio_title: "Long bike", cardio_key: "bike_long" };
+    state.planPhase = "base";
+    showChoice();
+    showSportPick();
     return;
   }
   if (name === "choice") {

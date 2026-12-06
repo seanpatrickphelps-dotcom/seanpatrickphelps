@@ -1,5 +1,5 @@
-// train-v33: a warm-up ramp does not count against a finished top single.
-const VERSION = "train-v33";
+// train-v34: 70.3 prep asks for the workout, and a week counts toward 3 lifts.
+const VERSION = "train-v34";
 const SHELL = ["/train/index.html", "/train/fonts/Geist-Variable.woff2", "/train/manifest.json", "/train/icon-192.png", "/train/icon-512.png"];
 
 self.addEventListener("install", (e) => {
