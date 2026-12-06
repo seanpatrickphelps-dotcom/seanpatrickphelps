@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { suggest } from "../lib/train.js";
 import {
   addDays, mondayOf, isStrengthBenchName, benchUnlockFromSet, benchMilestone, resolvePhase,
-  buildPlan, weekOn, dayOn, nextSplitKey, cardioPrescription, progressStrength,
+  buildPlan, weekOn, dayOn, nextSplitKey, cardioPrescription, progressStrength, historyForWorkout, liftWeekProgress,
   estimate703, bikeSpeedMps, inferFtp, cleanCardio, weekVolume, recentWeeks, assembleV3,
   flattenCardio, SPLITS, BENCH_GOAL, RACE_DATE, RACE_FTP_FRACTION, T1_SEC, T2_SEC, SWIM_YD, BIKE_MI, RUN_MI,
   V3_MIGRATION, adaptSplit, playbookSwap, laggingRegion,
@@ -13,6 +13,29 @@ import {
 function work(load, reps, extra = {}) {
   return { set_kind: "work", load, reps, rir: 2, pain: 0, completed: true, ...extra };
 }
+
+test("a workout progresses from its own last session, and the week counts lifts", () => {
+  const carried = [
+    { session_date: "2026-12-01", split_key: null, sets: [work(195, 4)] },
+    { session_date: "2026-12-08", split_key: "push_b", sets: [work(250, 4)] },
+  ];
+  assert.equal(historyForWorkout(carried, "push_a")[0].session_date, "2026-12-01");
+  const own = [
+    { session_date: "2026-12-01", split_key: null, sets: [work(195, 4)] },
+    { session_date: "2026-12-15", split_key: "push_a", sets: [work(205, 4)] },
+  ];
+  assert.equal(historyForWorkout(own, "push_a")[0].split_key, "push_a");
+  assert.equal(historyForWorkout(own, "push_a").length, 1);
+  const week = liftWeekProgress([
+    { finished: true, session_date: "2026-12-07", modality: "lift", workout_day: 11, split_key: "push_a" },
+    { finished: true, session_date: "2026-12-08", modality: "lift", workout_day: 13, split_key: "pull_a" },
+    { finished: true, session_date: "2026-12-09", modality: "cardio", workout_day: 22, sport: "bike" },
+    { finished: false, session_date: "2026-12-10", modality: "lift", workout_day: 15 },
+  ], "2026-12-09");
+  assert.equal(week.goal, 3);
+  assert.equal(week.done, 2);
+  assert.equal(week.met, false);
+});
 
 test("dates stay on the calendar, and the race week starts on Monday", () => {
   assert.equal(addDays("2027-07-10", 1), "2027-07-11");
