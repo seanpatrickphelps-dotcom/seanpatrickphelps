@@ -63,6 +63,18 @@ test("the bench block offers cardio without starting prep", () => {
   assert.equal(choice.includes("\u2014"), false);
 });
 
+test("the prep picker fits the phone and groups each muscle", () => {
+  assert.match(html, /grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
+  assert.match(html, /const LIFT_ROWS = \["push_a", "push_b", "pull_a", "pull_b", "legs_a", "legs_b"\]/);
+  const menu = html.slice(html.indexOf("function showLiftMenu"), html.indexOf("async function showLiftPick"));
+  assert.match(menu, /LIFT_ROWS/);
+  assert.match(menu, /markPick\("lift"\)/);
+  const sport = html.slice(html.indexOf("function showSportPick"), html.indexOf("async function showCardioPreview"));
+  assert.match(sport, /markPick\("cardio"\)/);
+  assert.match(html, /\.choice button\.on,\.sportpick button\.on\{background:var\(--snow\)/);
+  assert.doesNotMatch(html.slice(html.indexOf(".choice button.on"), html.indexOf(".planline")), /--rust/);
+});
+
 test("the today line stays the prescription instead of listing logged sets", () => {
   const fn = html.slice(html.indexOf("function syncToday"), html.indexOf("function spreadNextDefaults"));
   assert.match(fn, /dataset\.rx/);
