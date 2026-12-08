@@ -2,7 +2,7 @@
 // GET /api/train-next?board=1 -> dashboard and trend scoreboard for every exercise with a goal
 // Header: Authorization: Bearer <access_token>
 import { json, db, requireUser, ensureSeeded, scoreboard, deloadCheck, historyByExercise, readiness, sessionStats, PREHAB, buildSlotSuggestion, migrationError, targetsOf, schemaMissing, chicagoDate, weightProgress, profilePatchForSean, shouldSeedWeighIn, seanWeightDefaults, liftingDaysFromSets, summarizeLiftingMonths, physiqueView, substitutionOptions } from "../lib/train.js";
-import { assembleV3, splitByKey, splitByDay, sportByDay, matchSplit, progressStrength, cardioPrescription, dayOn, recentWeeks, addDays, mondayOf, v3MigrationMessage, adaptSplit, playbookSwap, historyForWorkout } from "../lib/train-v3.js";
+import { assembleV3, splitByKey, splitByDay, sportByDay, matchSplit, progressStrength, cardioPrescription, dayOn, recentWeeks, addDays, mondayOf, v3MigrationMessage, adaptSplit, playbookSwap, historyForExercise } from "../lib/train-v3.js";
 
 // Consecutive planned sessions finished without missing two in a row (Rule 07: never miss twice).
 function streakOf(sessions) {
@@ -176,7 +176,7 @@ export default async function handler(req, res) {
     const suggestions = exercises.map((ex) => {
       const sw = swaps.find((s) => s.planned_exercise_id === ex.id);
       const repl = sw ? all.find((e) => e.id === sw.replacement_exercise_id) : null;
-      return buildSlotSuggestion(ex, (hist[ex.id] || []).slice(0, 3), { strengthBench }, open ? { level: ready.level, deload: open.deload } : null, repl || null, repl ? (hist[repl.id] || []).slice(0, 3) : []);
+      return buildSlotSuggestion(ex, historyForExercise(hist, all, ex.name).slice(0, 3), { strengthBench }, open ? { level: ready.level, deload: open.deload } : null, repl || null, repl ? historyForExercise(hist, all, repl.name).slice(0, 3) : []);
     });
     const logged = open ? sets.filter((s) => s.session_id === open.id).map(({ id, exercise_id, set_number, side, set_kind, load, reps, rir, seconds, pain, assist_load, logged_at }) => ({ id, exercise_id, set_number, side, set_kind, load, reps, rir, seconds, pain, assist_load, logged_at })) : [];
     return json(res, 200, { user: { id: uid, email: user.email }, profile, last_bodyweight: lastBw, dashboard, deload, prehab: PREHAB[day] || null, open_session: open, readiness: ready, exercises, suggestions, logged });
@@ -246,7 +246,7 @@ function v3Session({ all, sets, hist, sessions, strengthBench, split, sport, on,
     }));
     const suggestions = slots.map(({ blueprint, exercise }, index) => {
       const ex = { ...exercises[index], id: exercise?.id ?? null };
-      const prior = historyForWorkout(exercise ? hist[exercise.id] : [], split.key).slice(0, 3);
+      const prior = historyForExercise(hist, all, blueprint.name).slice(0, 3);
       const sg = progressStrength(ex, prior, { phase, strengthBench });
       sg.planned_exercise_id = exercise?.id || null;
       sg.name = blueprint.name;

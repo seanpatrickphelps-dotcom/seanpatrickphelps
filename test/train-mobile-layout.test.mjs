@@ -98,7 +98,7 @@ test("calendar and history name a split or a sport instead of a W number", () =>
   assert.match(html, /\.cal \.c \.wd\{[^}]*white-space:nowrap/);
   assert.match(html, /\.cal \.c \.wd\{[^}]*font-size:9px/);
   const sw = readFileSync(new URL("../train/sw.js", import.meta.url), "utf8");
-  assert.match(sw, /const VERSION = "train-v37"/);
+  assert.match(sw, /const VERSION = "train-v38"/);
   const api = readFileSync(new URL("../api/train-next.js", import.meta.url), "utf8");
   assert.match(api, /modality,sport,split_key/);
   assert.equal(html.includes("\u2014"), false);

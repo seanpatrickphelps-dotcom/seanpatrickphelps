@@ -3367,6 +3367,29 @@ function bootShot(name) {
     show("sWork");
     return;
   }
+  if (name === "legpress") {
+    state.block = "v3";
+    state.session = { id: 62, prehab_done: true, pain_before: {}, pain_after: {} };
+    state.prehab = null;
+    state.finisher = "";
+    state.exercises = [{ id: 91, name: "Leg Press", kind: "double", sets: 4, rep_low: 12, rep_high: 15, unilateral: false }];
+    state.suggestions = [{
+      exercise_id: 91, planned_exercise_id: 91, name: "Leg Press", kind: "double", unilateral: false,
+      sets: 4, load: 595, reps: 10, status: "reps", light: "green",
+      why: "Same 595. Beat last time: at least 10 on every set.",
+      last: { date: "2026-12-04", load: 595, reps: [9, 9, 9], avg_rir: 1, max_pain: 1 },
+      options: [],
+    }];
+    state.logged = [];
+    state.focusAt = 0;
+    $("v3Start").hidden = true;
+    $("startBox").style.display = "none";
+    $("wTitle").textContent = "Legs A";
+    $("wDayLabel").textContent = "Legs A";
+    renderWork();
+    show("sWork");
+    return;
+  }
   if (name === "cal") {
     calMonth = "2026-12";
     histView = "cal";

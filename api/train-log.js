@@ -8,7 +8,7 @@
 //   { action:"swap",   session_id, planned_exercise_id, replacement_name|null }  -> { suggestion }
 //   { action:"nutrition", date, calories, protein, carbs, fat }                  -> { nutrition }
 import { json, db, requireUser, ensureSeeded, suggest, historyByExercise, readiness, sessionStats, buildSlotSuggestion, substitutionOptions, normalizeName, replacementKind, cleanMacro, migrationError, saveSetRow, editSetPatch, setGroupQuery, renumberPlan, publicSet, chicagoDate } from "../lib/train.js";
-import { benchUnlockFromSet, cleanCardio, splitByKey, workoutDayFor, matchSplit, v3MigrationMessage, adaptSplit, playbookSwap, namesForSplit, progressStrength, historyForWorkout } from "../lib/train-v3.js";
+import { benchUnlockFromSet, cleanCardio, splitByKey, workoutDayFor, matchSplit, v3MigrationMessage, adaptSplit, playbookSwap, namesForSplit, progressStrength, historyForExercise } from "../lib/train-v3.js";
 import { PERSONA, VOICE } from "../lib/coach-kb.js";
 
 export default async function handler(req, res) {
@@ -132,7 +132,7 @@ export default async function handler(req, res) {
       const hist = historyByExercise(sets.filter((s) => s.sessions?.finished));
       const strengthBench = hist[all.find((e) => e.name === "Barbell Bench Press" && !e.is_library)?.id] || [];
       const next = exercises.map((ex) => {
-        const rows = historyForWorkout(hist[ex.id], sess.split_key).slice(0, 3);
+        const rows = historyForExercise(hist, all, ex.name).slice(0, 3);
         return sess.split_key ? progressStrength(ex, rows, { strengthBench }) : suggest(ex, rows, { strengthBench });
       });
       let swaps = [];
@@ -397,7 +397,7 @@ async function slotSuggestion(uid, sess, planned, replacement) {
   const hist = historyByExercise(sets.filter((s) => s.sessions?.finished));
   const strengthBench = hist[all.find((e) => e.name === "Barbell Bench Press" && !e.is_library)?.id] || [];
   const todayAdj = { level: readiness(sess.sleep, sess.energy, sess.soreness).level, deload: !!sess.deload };
-  return buildSlotSuggestion(planned, (hist[planned.id] || []).slice(0, 3), { strengthBench }, todayAdj, replacement, replacement ? (hist[replacement.id] || []).slice(0, 3) : []);
+  return buildSlotSuggestion(planned, historyForExercise(hist, all, planned.name).slice(0, 3), { strengthBench }, todayAdj, replacement, replacement ? historyForExercise(hist, all, replacement.name).slice(0, 3) : []);
 }
 
 async function ensureReplacement(uid, planned, option) {
