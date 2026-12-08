@@ -6,7 +6,7 @@ import {
   cleanMacro, hasFood, replacementKind, normalizeName, schemaMissing,
   mealTotals, normalizeMealEstimate, effectiveDayFood, foodBar, foodChip,
   presentSessionFood, requestMealEstimate, foodActionWrites, FOOD_KEY_MESSAGE,
-  chicagoDate, weightProgress, seanWeightDefaults, profilePatchForSean, shouldSeedWeighIn, targetsOf,
+  chicagoDate, calendarDate, localCalendarDate, weightProgress, seanWeightDefaults, profilePatchForSean, shouldSeedWeighIn, targetsOf,
   hydrationTarget, ringProgress, saveSetRow, classifySetSaveError, sameSetGroup, renumberPlan, editSetPatch, publicSet, shiftQueuedSets, nextSetDefaults, setGroupQuery,
   liftingGoal, monthSpan, adjacentHistoryMonth, liftingDaysFromSets, summarizeLiftingMonths, paceCopy, historyByExercise,
   recompSpan, pairAvg, latestBodyWeight, physiqueView, goalFatMassLb, requestScanExtract, SCAN_KEY_MESSAGE,
@@ -318,6 +318,17 @@ test("weight progress at the start, the goal, above the start, and under the goa
   assert.equal(under.pct, 100);
   assert.equal(under.reached, true);
   assert.equal(weightProgress({ start: null, current: 245.6, goal: 210 }).ready, false);
+});
+
+test("an evening in Chicago stays on that calendar day", () => {
+  const eightPm = new Date("2026-12-08T02:15:00Z");
+  assert.equal(chicagoDate(eightPm), "2026-12-07");
+  assert.equal(chicagoDate(new Date("2026-12-08T01:17:00Z")), "2026-12-07");
+  assert.equal(calendarDate("2026-12-07", eightPm), "2026-12-07");
+  assert.equal(calendarDate("", eightPm), "2026-12-07");
+  assert.equal(calendarDate("2026-02-31", eightPm), "2026-12-07");
+  const local = localCalendarDate(eightPm);
+  assert.equal(local, `${eightPm.getFullYear()}-${String(eightPm.getMonth() + 1).padStart(2, "0")}-${String(eightPm.getDate()).padStart(2, "0")}`);
 });
 
 test("Chicago dates and Sean's defaults stay off every other account", () => {

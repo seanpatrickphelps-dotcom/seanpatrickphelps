@@ -7,7 +7,7 @@
 //   { action:"profile", display_name, goal_date, goal_bodyweight, start_bodyweight, target_calories, target_protein, target_carbs, target_fat } -> { ok }
 //   { action:"swap",   session_id, planned_exercise_id, replacement_name|null }  -> { suggestion }
 //   { action:"nutrition", date, calories, protein, carbs, fat }                  -> { nutrition }
-import { json, db, requireUser, ensureSeeded, suggest, historyByExercise, readiness, sessionStats, buildSlotSuggestion, substitutionOptions, normalizeName, replacementKind, cleanMacro, migrationError, saveSetRow, editSetPatch, setGroupQuery, renumberPlan, publicSet, chicagoDate } from "../lib/train.js";
+import { json, db, requireUser, ensureSeeded, suggest, historyByExercise, readiness, sessionStats, buildSlotSuggestion, substitutionOptions, normalizeName, replacementKind, cleanMacro, migrationError, saveSetRow, editSetPatch, setGroupQuery, renumberPlan, publicSet, calendarDate, isCalendarDate } from "../lib/train.js";
 import { benchUnlockFromSet, cleanCardio, splitByKey, workoutDayFor, matchSplit, v3MigrationMessage, adaptSplit, playbookSwap, namesForSplit, progressStrength, historyForExercise } from "../lib/train-v3.js";
 import { PERSONA, VOICE } from "../lib/coach-kb.js";
 
@@ -31,7 +31,7 @@ export default async function handler(req, res) {
       const open = await db(`sessions?user_id=eq.${uid}&workout_day=eq.${Number(b.day)}&finished=eq.false&select=id&order=id.desc&limit=1`);
       let sid;
       if (open.length) { sid = open[0].id; await db(`sessions?id=eq.${sid}&user_id=eq.${uid}`, { method: "PATCH", body: patch, prefer: "return=minimal" }); }
-      else { const row = await db("sessions", { method: "POST", body: { user_id: uid, workout_day: Number(b.day), ...patch } }); sid = row[0].id; }
+      else { const row = await db("sessions", { method: "POST", body: { user_id: uid, workout_day: Number(b.day), session_date: calendarDate(b.session_date), ...patch } }); sid = row[0].id; }
       return json(res, 200, { session_id: sid, resumed: !!open.length, readiness: readiness(patch.sleep, patch.energy, patch.soreness) });
     }
 
@@ -186,7 +186,7 @@ export default async function handler(req, res) {
 
     if (b.action === "nutrition") {
       const date = String(b.date || "");
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date + "T00:00:00Z").toISOString().slice(0, 10) !== date) return json(res, 400, { error: "Date must be YYYY-MM-DD." });
+      if (!isCalendarDate(date)) return json(res, 400, { error: "Date must be YYYY-MM-DD." });
       const row = { user_id: uid, log_date: date, calories: cleanMacro(b.calories), protein: cleanMacro(b.protein), carbs: cleanMacro(b.carbs), fat: cleanMacro(b.fat), updated_at: new Date().toISOString() };
       try {
         if ([row.calories, row.protein, row.carbs, row.fat].every((v) => v == null)) {
@@ -289,7 +289,7 @@ async function startV3(res, uid, b) {
       sid = open[0].id;
       await db(`sessions?id=eq.${sid}&user_id=eq.${uid}`, { method: "PATCH", body, prefer: "return=minimal" });
     } else {
-      const row = await db("sessions", { method: "POST", body: { user_id: uid, workout_day: workoutDay, ...body } });
+      const row = await db("sessions", { method: "POST", body: { user_id: uid, workout_day: workoutDay, session_date: calendarDate(b.session_date), ...body } });
       sid = row[0].id;
     }
     const adapted = split ? adaptSplit(split, { weekIndex: Math.max(0, Number(b.week) || 0), rings: ringsFrom(b) }) : null;
@@ -326,8 +326,8 @@ async function ensureSplitExercises(uid, split) {
 
 async function savePhase(res, uid, b) {
   const override = b.override === "upper" || b.override === "ironman" ? b.override : null;
-  const today = chicagoDate();
-  const switched = override === "ironman" ? (/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || "")) ? String(b.date) : today) : null;
+  const today = calendarDate(b.date);
+  const switched = override === "ironman" ? today : null;
   try {
     await db("profiles?on_conflict=user_id", { method: "POST", body: { user_id: uid, phase_override: override, phase_switched_on: switched }, prefer: "resolution=merge-duplicates,return=minimal" });
     return json(res, 200, { ok: true, override, switched_on: switched });
@@ -370,7 +370,7 @@ async function saveCardio(res, uid, b) {
   const cleaned = cleanCardio(b);
   if (cleaned.error) return json(res, 400, { error: cleaned.error });
   const row = { user_id: uid, ...cleaned.value, updated_at: new Date().toISOString() };
-  if (!row.log_date) row.log_date = chicagoDate();
+  if (!row.log_date) row.log_date = calendarDate(b.log_date);
   if (row.session_id && !(await own(uid, row.session_id))) return json(res, 403, { error: "Not your session." });
   try {
     const saved = await db("cardio_logs", { method: "POST", body: row });

@@ -5,7 +5,7 @@
 //   { action:"remove", id }                        -> { ok }
 //   { action:"hydration", date, ounces }           -> { hydration }
 // The Anthropic key stays on the server. Estimate does not write a row.
-import { json, db, requireUser, ensureSeeded, cleanMacro, mealsMigrationError, weighMigrationError, normalizeMealItems, mealTotals, requestMealEstimate } from "../lib/train.js";
+import { json, db, requireUser, ensureSeeded, cleanMacro, mealsMigrationError, weighMigrationError, normalizeMealItems, mealTotals, requestMealEstimate, isCalendarDate } from "../lib/train.js";
 
 const KEY = process.env.ANTHROPIC_API_KEY;
 
@@ -115,10 +115,7 @@ export default async function handler(req, res) {
 }
 
 function validDate(v) {
-  const date = String(v || "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-  if (new Date(date + "T00:00:00Z").toISOString().slice(0, 10) !== date) return null;
-  return date;
+  return isCalendarDate(v) ? String(v) : null;
 }
 
 function shapeMeal(row) {

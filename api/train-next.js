@@ -1,7 +1,7 @@
 // GET /api/train-next?day=1   -> today's prescription for that day, prehab, readiness-adjusted, plus deload check
 // GET /api/train-next?board=1 -> dashboard and trend scoreboard for every exercise with a goal
 // Header: Authorization: Bearer <access_token>
-import { json, db, requireUser, ensureSeeded, scoreboard, deloadCheck, historyByExercise, readiness, sessionStats, PREHAB, buildSlotSuggestion, migrationError, targetsOf, schemaMissing, chicagoDate, weightProgress, profilePatchForSean, shouldSeedWeighIn, seanWeightDefaults, liftingDaysFromSets, summarizeLiftingMonths, physiqueView, substitutionOptions } from "../lib/train.js";
+import { json, db, requireUser, ensureSeeded, scoreboard, deloadCheck, historyByExercise, readiness, sessionStats, PREHAB, buildSlotSuggestion, migrationError, targetsOf, schemaMissing, calendarDate, weightProgress, profilePatchForSean, shouldSeedWeighIn, seanWeightDefaults, liftingDaysFromSets, summarizeLiftingMonths, physiqueView, substitutionOptions } from "../lib/train.js";
 import { assembleV3, splitByKey, splitByDay, sportByDay, matchSplit, progressStrength, cardioPrescription, dayOn, recentWeeks, addDays, mondayOf, v3MigrationMessage, adaptSplit, playbookSwap, historyForExercise } from "../lib/train-v3.js";
 
 // Consecutive planned sessions finished without missing two in a row (Rule 07: never miss twice).
@@ -24,7 +24,7 @@ export default async function handler(req, res) {
     const uid = user.id;
 
     if (req.query.history === "1") {
-      const today = chicagoDate();
+      const today = calendarDate(req.query.on);
       const rows = await loggedSetsSince(uid, "2026-08-31T05:00:00Z");
       const dates = liftingDaysFromSets(rows, today);
       const weeks = await volumeWeeks(uid, today);
@@ -43,13 +43,13 @@ export default async function handler(req, res) {
 
     const day = Number(req.query.day || 0);
     const board = req.query.board === "1";
-    const today = chicagoDate();
+    const today = calendarDate(req.query.on);
 
     const all = await db(`exercises?user_id=eq.${uid}&select=*&order=workout_day,sort_order`);
     const sets = await db(`sets?user_id=eq.${uid}&select=*,sessions(session_date,finished,split_key)&order=logged_at.desc&limit=1500`);
     const hist = historyByExercise(sets.filter((s) => s.sessions?.finished));
     const sessions = await db(`sessions?user_id=eq.${uid}&select=*&order=session_date.desc,id.desc&limit=30`);
-    const profile = await ensureSeanWeight(uid, user.email, (await db(`profiles?user_id=eq.${uid}&select=*`))[0] || null);
+    const profile = await ensureSeanWeight(uid, user.email, (await db(`profiles?user_id=eq.${uid}&select=*`))[0] || null, today);
     const lastBw = sessions.find((s) => s.bodyweight)?.bodyweight ?? profile?.start_bodyweight ?? null;
     const byName = (n) => all.find((e) => e.name === n && !e.is_library);
     const strengthBench = hist[byName("Barbell Bench Press")?.id] || [];
@@ -82,7 +82,7 @@ export default async function handler(req, res) {
       const scans_ready = Array.isArray(body_scans);
       const physique = scans_ready ? physiqueView({ profile, scans: body_scans, latestWeighIn: latest_weigh_in }) : { ready: false };
       const bodyLb = latest_weigh_in?.pounds ?? lastBw ?? profile?.start_bodyweight ?? null;
-      const v3 = await loadV3(uid, all, sets, profile, bodyLb, sessions);
+      const v3 = await loadV3(uid, all, sets, profile, bodyLb, sessions, today);
       return json(res, 200, { user: { id: uid, email: user.email }, profile, last_bodyweight: lastBw, dashboard, cards, deload, exercises: all.filter((e) => !e.is_library), open_session: openAny, streak: streakOf(sessions), nutrition_today, meals_today, hydration_today, nutrition_date: today, weigh_in_today, latest_weigh_in, weight, body_scans: body_scans || [], scans_ready, physique, v3 });
     }
 
@@ -90,7 +90,7 @@ export default async function handler(req, res) {
     if (req.query.month) {
       const [y, m] = String(req.query.month).split("-").map(Number);
       const from = `${y}-${String(m).padStart(2, "0")}-01`;
-      const to = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+      const to = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01`;
       let rows;
       try {
         rows = await db(`sessions?user_id=eq.${uid}&session_date=gte.${from}&session_date=lt.${to}&select=id,workout_day,session_date,bodyweight,finished,readiness,deload,modality,sport,split_key&order=session_date`);
@@ -161,8 +161,8 @@ export default async function handler(req, res) {
     const sport = req.query.sport ? String(req.query.sport) : (day >= 11 && !split ? sportByDay(day) : null);
     if (split || sport) {
       const bodyLb = lastBw ?? profile?.start_bodyweight ?? null;
-      const v3 = await loadV3(uid, all, sets, profile, bodyLb, sessions);
-      return json(res, 200, v3Session({ all, sets, hist, sessions, strengthBench, split, sport, on: String(req.query.on || today), key: req.query.key ? String(req.query.key) : "", v3, profile, query: req.query }));
+      const v3 = await loadV3(uid, all, sets, profile, bodyLb, sessions, today);
+      return json(res, 200, v3Session({ all, sets, hist, sessions, strengthBench, split, sport, on: today, key: req.query.key ? String(req.query.key) : "", v3, profile, query: req.query }));
     }
 
     const exercises = all.filter((e) => e.workout_day === day && !e.is_library);
@@ -185,7 +185,7 @@ export default async function handler(req, res) {
   }
 }
 
-async function loadV3(uid, all, sets, profile, bodyLb, sessions) {
+async function loadV3(uid, all, sets, profile, bodyLb, sessions, today) {
   const names = Object.fromEntries(all.map((ex) => [ex.id, ex.name]));
   const benchSets = sets.map((set) => ({
     id: set.id, name: names[set.exercise_id], load: set.load, reps: set.reps,
@@ -207,7 +207,7 @@ async function loadV3(uid, all, sets, profile, bodyLb, sessions) {
     if (!schemaMissing(e)) throw e;
     migrationReady = false;
   }
-  const v3 = assembleV3({ profile, benchSets, cardioLogs: cardio, today: chicagoDate(), bodyLb, recentSplits, sessions });
+  const v3 = assembleV3({ profile, benchSets, cardioLogs: cardio, today: calendarDate(today), bodyLb, recentSplits, sessions });
   v3.migration_ready = migrationReady;
   return v3;
 }
@@ -319,7 +319,7 @@ async function loggedSetsSince(uid, since) {
   return rows;
 }
 
-async function ensureSeanWeight(uid, email, profile) {
+async function ensureSeanWeight(uid, email, profile, today) {
   const patch = profilePatchForSean(email, profile);
   let next = profile || null;
   if (patch) {
@@ -333,7 +333,7 @@ async function ensureSeanWeight(uid, email, profile) {
     const existing = await db(`weigh_ins?user_id=eq.${uid}&select=id&limit=1`);
     if (!existing.length) {
       const defaults = seanWeightDefaults(email);
-      await db("weigh_ins?on_conflict=user_id,log_date", { method: "POST", body: { user_id: uid, log_date: chicagoDate(), pounds: defaults.pounds }, prefer: "resolution=merge-duplicates,return=minimal" });
+      await db("weigh_ins?on_conflict=user_id,log_date", { method: "POST", body: { user_id: uid, log_date: calendarDate(today), pounds: defaults.pounds }, prefer: "resolution=merge-duplicates,return=minimal" });
     }
   } catch (e) { if (!schemaMissing(e)) throw e; }
   return next;
