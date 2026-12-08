@@ -5,7 +5,7 @@ import { suggest } from "../lib/train.js";
 import {
   addDays, mondayOf, isStrengthBenchName, benchUnlockFromSet, benchMilestone, resolvePhase,
   buildPlan, weekOn, dayOn, nextSplitKey, cardioPrescription, progressStrength, historyForWorkout, historyForExercise, movementNames, liftWeekProgress,
-  estimate703, bikeSpeedMps, inferFtp, cleanCardio, weekVolume, recentWeeks, assembleV3,
+  estimate703, bikeSpeedMps, inferFtp, cleanCardio, cleanF3, trainedDates, weekVolume, recentWeeks, assembleV3,
   flattenCardio, SPLITS, BENCH_GOAL, RACE_DATE, RACE_FTP_FRACTION, T1_SEC, T2_SEC, SWIM_YD, BIKE_MI, RUN_MI,
   V3_MIGRATION, adaptSplit, playbookSwap, laggingRegion,
 } from "../lib/train-v3.js";
@@ -66,6 +66,28 @@ test("a later phase uses the latest work sets of the same lift, including an old
   }, exercises, "Leg Press");
   assert.equal(later[0].split_key, "legs_a");
   assert.equal(later.length, 2);
+});
+
+test("an F3 log is an extra session and still counts as a trained day", () => {
+  const bare = cleanF3({ session_date: "2026-12-07" });
+  assert.equal(bare.error, undefined);
+  assert.equal(bare.value.log_date, "2026-12-07");
+  assert.equal(bare.value.duration_min, null);
+  assert.equal(bare.value.ao, null);
+  const full = cleanF3({ session_date: "2026-12-07", duration_min: 50, ao: "The Dump", q: "Hawkeye", rpe: 7, notes: "Burpees and a coupon carry." });
+  assert.equal(full.value.duration_min, 50);
+  assert.equal(full.value.ao, "The Dump");
+  assert.equal(full.value.q, "Hawkeye");
+  assert.equal(full.value.rpe, 7);
+  assert.equal(cleanF3({ session_date: "" }).error, "Date must be YYYY-MM-DD.");
+  assert.equal(cleanF3({ session_date: "2026-12-07", rpe: 11 }).error, "RPE is 1 to 10.");
+  const week = liftWeekProgress([
+    { finished: true, session_date: "2026-12-07", modality: "f3", workout_day: 31 },
+    { finished: true, session_date: "2026-12-08", modality: "lift", workout_day: 11, split_key: "push_a" },
+  ], "2026-12-08");
+  assert.equal(week.done, 1);
+  const days = trainedDates(["2026-12-08"], ["2026-12-07"], "2026-12-08");
+  assert.deepEqual(days, ["2026-12-07", "2026-12-08"]);
 });
 
 test("dates stay on the calendar, and the race week starts on Monday", () => {
