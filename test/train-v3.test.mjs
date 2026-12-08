@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { suggest } from "../lib/train.js";
 import {
   addDays, mondayOf, isStrengthBenchName, benchUnlockFromSet, benchMilestone, resolvePhase,
-  buildPlan, weekOn, dayOn, nextSplitKey, cardioPrescription, progressStrength, historyForWorkout, liftWeekProgress,
+  buildPlan, weekOn, dayOn, nextSplitKey, cardioPrescription, progressStrength, historyForWorkout, historyForExercise, movementNames, liftWeekProgress,
   estimate703, bikeSpeedMps, inferFtp, cleanCardio, weekVolume, recentWeeks, assembleV3,
   flattenCardio, SPLITS, BENCH_GOAL, RACE_DATE, RACE_FTP_FRACTION, T1_SEC, T2_SEC, SWIM_YD, BIKE_MI, RUN_MI,
   V3_MIGRATION, adaptSplit, playbookSwap, laggingRegion,
@@ -19,13 +19,15 @@ test("a workout progresses from its own last session, and the week counts lifts"
     { session_date: "2026-12-01", split_key: null, sets: [work(195, 4)] },
     { session_date: "2026-12-08", split_key: "push_b", sets: [work(250, 4)] },
   ];
-  assert.equal(historyForWorkout(carried, "push_a")[0].session_date, "2026-12-01");
+  assert.equal(historyForWorkout(carried)[0].session_date, "2026-12-08");
+  assert.equal(historyForWorkout(carried).length, 2);
   const own = [
     { session_date: "2026-12-01", split_key: null, sets: [work(195, 4)] },
     { session_date: "2026-12-15", split_key: "push_a", sets: [work(205, 4)] },
   ];
-  assert.equal(historyForWorkout(own, "push_a")[0].split_key, "push_a");
-  assert.equal(historyForWorkout(own, "push_a").length, 1);
+  assert.equal(historyForWorkout(own)[0].split_key, "push_a");
+  assert.equal(historyForWorkout(own).length, 2);
+  assert.equal(historyForWorkout([{ session_date: "2026-12-01", sets: [{ set_kind: "work", load: 100, reps: 5, completed: false }] }]).length, 0);
   const week = liftWeekProgress([
     { finished: true, session_date: "2026-12-07", modality: "lift", workout_day: 11, split_key: "push_a" },
     { finished: true, session_date: "2026-12-08", modality: "lift", workout_day: 13, split_key: "pull_a" },
@@ -35,6 +37,35 @@ test("a workout progresses from its own last session, and the week counts lifts"
   assert.equal(week.goal, 3);
   assert.equal(week.done, 2);
   assert.equal(week.met, false);
+});
+
+test("a later phase uses the latest work sets of the same lift, including an older name", () => {
+  assert.deepEqual(movementNames("Leg Press"), ["leg press", "controlled leg press"]);
+  assert.deepEqual(movementNames("Deadlift"), ["deadlift"]);
+  const hist = {
+    20: [{ session_id: 58, session_date: "2026-12-04", split_key: null, sets: [work(595, 9, { rir: 1 }), work(595, 9, { rir: 1 }), work(595, 9, { rir: 1 })] }],
+    91: [],
+  };
+  const exercises = [
+    { id: 20, name: "Controlled Leg Press" },
+    { id: 91, name: "Leg Press" },
+  ];
+  const prior = historyForExercise(hist, exercises, "Leg Press");
+  assert.equal(prior[0].session_date, "2026-12-04");
+  const leg = { id: 91, name: "Leg Press", kind: "double", sets: 4, rep_low: 12, rep_high: 15, increment: 10, start_load: 180 };
+  const seeded = progressStrength(leg, prior.slice(0, 3), { phase: "base" });
+  assert.equal(seeded.load, 595);
+  assert.equal(seeded.reps, 10);
+  assert.notEqual(seeded.status, "start");
+  const fresh = progressStrength(leg, [], { phase: "base" });
+  assert.equal(fresh.load, 180);
+  assert.equal(fresh.status, "start");
+  const later = historyForExercise({
+    20: hist[20],
+    91: [{ session_id: 70, session_date: "2026-12-15", split_key: "legs_a", sets: [work(605, 12, { rir: 1 }), work(605, 12, { rir: 1 }), work(605, 12, { rir: 1 }), work(605, 12, { rir: 1 })] }],
+  }, exercises, "Leg Press");
+  assert.equal(later[0].split_key, "legs_a");
+  assert.equal(later.length, 2);
 });
 
 test("dates stay on the calendar, and the race week starts on Monday", () => {

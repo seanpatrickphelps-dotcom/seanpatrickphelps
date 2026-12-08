@@ -1200,7 +1200,7 @@ function refreshLoggedViews() {
   if (!token) return null;
   const run = (async () => {
     try {
-      const d = await api("/train-next?board=1");
+      const d = await api(withOn("/train-next?board=1"));
       if ($("dash")) $("dash").innerHTML = dashHtml(d.dashboard);
       if ($("board")) $("board").innerHTML = (d.cards || []).map(cardHtml).join("") || `<div class="small">No goals set yet. Tap Goals.</div>`;
       await loadHistory();
@@ -1597,19 +1597,19 @@ function showMonthList() {
   renderMonthList();
 }
 function nudgeMonth(delta) {
-  const next = adjacentHistoryMonth(calMonth, delta, chicagoToday());
+  const next = adjacentHistoryMonth(calMonth, delta, localToday());
   if (!next) return;
   loadCal(next, { show: true }).catch(() => { $("cal").innerHTML = `<div class="small">Calendar unavailable.</div>`; say("Calendar unavailable"); });
 }
 async function loadHistory() {
-  const d = await api("/train-next?history=1");
+  const d = await api(withOn("/train-next?history=1"));
   state.liftingMonths = d.months || [];
   state.volumeWeeks = d.weeks || [];
   if (histView === "list") renderMonthList();
 }
 async function loadCal(month, opts = {}) {
   const now = new Date();
-  const todayKey = chicagoToday().slice(0, 7);
+  const todayKey = localToday().slice(0, 7);
   calMonth = month || calMonth || todayKey || `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
   if (calMonth < HISTORY_START) calMonth = HISTORY_START;
   if (calMonth > todayKey) calMonth = todayKey;
@@ -1638,7 +1638,7 @@ function renderCalendar(d) {
   for (const n of d.nutrition || []) fed[n.log_date] = n;
   for (const m of d.meals || []) (mealsBy[m.log_date] ||= []).push(m);
   for (const h of d.hydration || []) hydBy[h.log_date] = h.ounces;
-  const today = chicagoToday();
+  const today = localToday();
   let cells = "";
   for (let i=0;i<lead;i++) cells += `<div class="c empty"></div>`;
   for (let n=1;n<=days;n++) {
@@ -1838,10 +1838,11 @@ function dashHtmlFood(date, part, compact) {
   if (compact) return html;
   return html + (chips.length ? `<div class="chips">${chips.map(c => chipHtml(c[0], c[1])).join("")}</div>` : "");
 }
-function chicagoToday() {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-  const get = (t) => parts.find((p) => p.type === t).value;
-  return `${get("year")}-${get("month")}-${get("day")}`;
+function localToday(now = new Date()) {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+function withOn(path) {
+  return path + (path.includes("?") ? "&" : "?") + "on=" + localToday();
 }
 function weightProgressView(start, current, goal) {
   if (start == null || start === "" || current == null || current === "" || goal == null || goal === "") return { ready: false };
@@ -1980,7 +1981,7 @@ function goalRingHtml(key, ring, kind) {
 function renderToday() {
   const el = $("todayCard");
   if (!el) return;
-  const date = chicagoToday();
+  const date = localToday();
   const p = state.profile || {};
   const latest = state.latestWeighIn;
   const current = latest?.pounds ?? (p.start_bodyweight != null && p.start_bodyweight !== "" ? p.start_bodyweight : null);
@@ -2080,7 +2081,7 @@ function openSeg(key) {
 }
 function openScanSheet() {
   if (!$("scanSheet")) return;
-  $("scanDate").value = chicagoToday();
+  $("scanDate").value = localToday();
   $("scanNote").textContent = "";
   if ($("scanNotes")) $("scanNotes").value = "";
   document.querySelectorAll("[data-scan]").forEach((el) => { el.value = ""; });
@@ -2132,7 +2133,7 @@ async function readScanReport(file) {
   } catch (e) { $("scanNote").textContent = e.message; say(e.message); }
 }
 async function saveWeigh() {
-  const date = chicagoToday();
+  const date = localToday();
   say("Saving weight");
   try {
     const prev = state.latestWeighIn && state.latestWeighIn.pounds;
@@ -2176,7 +2177,7 @@ function storeDay(date, d) {
 let foodSeq = 0;
 async function renderFood() {
   const seq = ++foodSeq;
-  const date = state.foodDate || chicagoToday();
+  const date = state.foodDate || localToday();
   state.foodDate = date;
   const card = $("foodCard");
   if (!card) return;
@@ -2198,7 +2199,7 @@ async function renderFood() {
 function selectFoodDate(iso) {
   if (!iso) return;
   state.foodDate = iso;
-  const today = chicagoToday();
+  const today = localToday();
   document.querySelectorAll("#cal .c").forEach((c) => c.classList.toggle("sel", c.dataset.date === iso && iso !== today));
   renderFood();
 }
@@ -2311,7 +2312,7 @@ async function confirmMeal(date, p) {
     state.mealDraft = null;
     say("Meal saved");
     rerenderFood(date, p);
-    if (date === chicagoToday()) renderToday();
+    if (date === localToday()) renderToday();
     loadCal(calMonth).catch(()=>{});
   } catch (e) { say(e.message); }
 }
@@ -2329,12 +2330,12 @@ async function removeMeal(date, id, p) {
     if (state.mealDraft && state.mealDraft.id === id) state.mealDraft = null;
     say("Meal removed");
     rerenderFood(date, p);
-    if (date === chicagoToday()) renderToday();
+    if (date === localToday()) renderToday();
     loadCal(calMonth).catch(()=>{});
   } catch (e) { say(e.message); }
 }
 async function saveWaterTotal(ounces) {
-  const date = chicagoToday();
+  const date = localToday();
   say("Saving water");
   try {
     const d = await foodPost({ action: "hydration", date, ounces });
@@ -2350,7 +2351,7 @@ async function saveHydration(p, date) {
     state.hydrationByDate[date] = d.hydration ? d.hydration.ounces : null;
     say(d.hydration ? "Water saved" : "Water cleared");
     rerenderFood(date, p);
-    if (date === chicagoToday()) renderToday();
+    if (date === localToday()) renderToday();
   } catch (e) { say(e.message); }
 }
 async function saveFoodFrom(prefix, date) {
@@ -2361,17 +2362,17 @@ async function saveFoodFrom(prefix, date) {
     state.nutritionByDate[date] = d.nutrition;
     say(d.nutrition ? "Food saved" : "Food cleared");
     rerenderFood(date, prefix);
-    if (date === chicagoToday()) renderToday();
+    if (date === localToday()) renderToday();
     if ($("sHome").classList.contains("on") || prefix === "d") loadCal(calMonth).catch(()=>{});
   } catch (e) { say(e.message); }
 }
 
 async function loadHome() {
   say("Loading");
-  const d = await api("/train-next?board=1");
+  const d = await api(withOn("/train-next?board=1"));
   state.profile = d.profile; state.deload = d.deload; state.exercises = d.exercises;
   state.nutritionByDate = state.nutritionByDate || {};
-  if (!state.foodDate) state.foodDate = chicagoToday();
+  if (!state.foodDate) state.foodDate = localToday();
   state.latestWeighIn = d.latest_weigh_in || null;
   state.scans = d.body_scans || [];
   state.scansReady = d.scans_ready !== false;
@@ -2435,7 +2436,7 @@ function renderUpperDays() {
 }
 function currentWeekIndex() {
   const weeks = state.v3?.plan?.weeks || [];
-  const today = chicagoToday();
+  const today = localToday();
   const found = weeks.findIndex((week) => (week.days || []).some((day) => day.date === today));
   return found < 0 ? 0 : found;
 }
@@ -2444,7 +2445,7 @@ function renderWeek() {
   if (!weeks.length) { $("days").innerHTML = `<p class="planline">The week appears once a start date is set.</p>`; return; }
   const idx = Math.max(0, Math.min(weeks.length - 1, currentWeekIndex() + (state.weekShift || 0)));
   const week = weeks[idx];
-  const today = chicagoToday();
+  const today = localToday();
   const preview = !(state.v3 && state.v3.active);
   $("dash").style.display = "none";
   const rows = week.days.map((day) => {
@@ -2507,7 +2508,7 @@ function showChoice() {
   show("sWork");
 }
 function liftQuery(key) {
-  const on = state.planDay?.date || chicagoToday();
+  const on = state.planDay?.date || localToday();
   const found = state.planDay ? planDay(state.planDay.date) : null;
   const week = found && found.week ? Math.max(0, found.week.week - 1) : 0;
   const rings = state.physique && state.physique.rings || {};
@@ -2563,7 +2564,7 @@ function showSportPick() {
 }
 async function showCardioPreview(sport, key) {
   say("Loading");
-  const on = state.planDay?.date || chicagoToday();
+  const on = state.planDay?.date || localToday();
   const q = `/train-next?sport=${encodeURIComponent(sport)}&on=${on}${key ? "&key=" + encodeURIComponent(key) : ""}`;
   const d = await api(q);
   state.cardioDraft = d;
@@ -2577,7 +2578,7 @@ async function beginLift(key) {
   const bw = state.latestWeighIn?.pounds || $("bw").value || "";
   const rings = state.physique && state.physique.rings || {};
   const found = state.planDay ? planDay(state.planDay.date) : null;
-  await post({ action: "start", split: key, bodyweight: bw, week: found && found.week ? Math.max(0, found.week.week - 1) : 0, arms: rings.arms && rings.arms.ready ? rings.arms.pct : "", trunk: rings.trunk && rings.trunk.ready ? rings.trunk.pct : "", legs: rings.legs && rings.legs.ready ? rings.legs.pct : "" });
+  await post({ action: "start", split: key, session_date: localToday(), bodyweight: bw, week: found && found.week ? Math.max(0, found.week.week - 1) : 0, arms: rings.arms && rings.arms.ready ? rings.arms.pct : "", trunk: rings.trunk && rings.trunk.ready ? rings.trunk.pct : "", legs: rings.legs && rings.legs.ready ? rings.legs.pct : "" });
   await resumeSplit(key);
 }
 async function resumeSplit(key) {
@@ -2604,12 +2605,12 @@ async function resumeSplit(key) {
 async function beginCardio(sport, key) {
   say("Starting");
   const bw = state.latestWeighIn?.pounds || "";
-  const started = await post({ action: "start", sport, bodyweight: bw });
+  const started = await post({ action: "start", sport, session_date: localToday(), bodyweight: bw });
   state.cardioSession = started.session_id;
   await resumeCardio(sport, key);
 }
 async function resumeCardio(sport, key) {
-  const on = state.planDay?.date || chicagoToday();
+  const on = state.planDay?.date || localToday();
   const q = `/train-next?sport=${encodeURIComponent(sport)}&on=${on}${key ? "&key=" + encodeURIComponent(key) : ""}`;
   const d = await api(q);
   state.block = "cardio";
@@ -2671,10 +2672,10 @@ async function logCardio() {
   const note = (document.querySelector("[data-cnote]") || {}).value || "";
   let body;
   if (rx.blocks) {
-    body = { action: "cardio", sport: "brick", planned_key: rx.key, session_id: state.session && state.session.id, log_date: chicagoToday(), notes: note, blocks: (state.cardioForm.blocks || []).map((block) => ({ sport: block.sport, duration_sec: Math.round((Number(block.minutes) || 0) * 60), distance_mi: block.sport === "swim" ? null : (block.distance_mi || null), distance_yd: block.sport === "swim" ? (block.distance_yd || null) : null, avg_hr: block.avg_hr || null, rpe: block.rpe || null })) };
+    body = { action: "cardio", sport: "brick", planned_key: rx.key, session_id: state.session && state.session.id, log_date: localToday(), notes: note, blocks: (state.cardioForm.blocks || []).map((block) => ({ sport: block.sport, duration_sec: Math.round((Number(block.minutes) || 0) * 60), distance_mi: block.sport === "swim" ? null : (block.distance_mi || null), distance_yd: block.sport === "swim" ? (block.distance_yd || null) : null, avg_hr: block.avg_hr || null, rpe: block.rpe || null })) };
   } else {
     const f = state.cardioForm;
-    body = { action: "cardio", sport: rx.sport, planned_key: rx.key, session_id: state.session && state.session.id, log_date: chicagoToday(), notes: note, duration_sec: Math.round((Number(f.minutes) || 0) * 60), distance_mi: rx.sport === "swim" ? null : (f.distance_mi || null), distance_yd: rx.sport === "swim" ? (f.distance_yd || null) : null, avg_power: f.avg_power || null, avg_hr: f.avg_hr || null, rpe: f.rpe || null };
+    body = { action: "cardio", sport: rx.sport, planned_key: rx.key, session_id: state.session && state.session.id, log_date: localToday(), notes: note, duration_sec: Math.round((Number(f.minutes) || 0) * 60), distance_mi: rx.sport === "swim" ? null : (f.distance_mi || null), distance_yd: rx.sport === "swim" ? (f.distance_yd || null) : null, avg_power: f.avg_power || null, avg_hr: f.avg_hr || null, rpe: f.rpe || null };
   }
   say("Saving");
   try {
@@ -2684,7 +2685,7 @@ async function logCardio() {
     state.block = null;
     let note = "Logged for the 70.3 estimate. The bench block stays.";
     try {
-      const d = await api("/train-next?board=1");
+      const d = await api(withOn("/train-next?board=1"));
       if (d && d.v3) state.v3 = d.v3;
       renderToday();
       const proj = state.v3 && state.v3.projection;
@@ -2760,9 +2761,9 @@ function closeInfo() {
 async function switchPhase(override) {
   say("Saving");
   try {
-    const d = await post({ action: "phase", override, date: chicagoToday() });
+    const d = await post({ action: "phase", override, date: localToday() });
     state.previewPlan = false;
-    if (override === "ironman") showPhaseMoment("manual", d.switched_on || chicagoToday());
+    if (override === "ironman") showPhaseMoment("manual", d.switched_on || localToday());
     await loadHome();
   } catch (e) { say(e.message); }
 }
@@ -2793,7 +2794,7 @@ function maybeShowMoment() {
 function noteBench(flag) {
   if (!flag) return;
   if (state.v3 && state.v3.source === "override" && state.v3.phase === "upper") { toast("225. The bench block stays on until you switch."); return; }
-  const on = chicagoToday();
+  const on = localToday();
   if (state.v3) {
     state.v3.active = true;
     state.v3.phase = "ironman";
@@ -2816,7 +2817,7 @@ async function openDay(day) {
   state.block = null;
   $("v3Start").hidden = true;
   $("startBox").style.display = "";
-  const d = await api("/train-next?day=" + day);
+  const d = await api(withOn("/train-next?day=" + day));
   if (state.focusDay !== day) { state.focusDay = day; state.focusAt = 0; }
   state = { ...state, day, session: d.open_session, exercises: d.exercises, suggestions: d.suggestions, prehab: d.prehab, readiness: d.readiness, deload: d.deload, logged: d.logged || [], leftSession: false, swapOpen: null, block: null };
   $("wDayLabel").textContent = `Workout ${day} · ${DAYNAME[day] || ""}`; $("wTitle").textContent = DAYS[day] || ("Workout " + day);
@@ -3060,7 +3061,7 @@ async function writeSet(row) {
 }
 $("startBtn").onclick = async () => {
   say("Starting");
-  const d = await post({ action:"start", day: state.day, bodyweight: $("bw").value, sleep: $("sleep").value, energy: $("energy").value, soreness: $("sore").value, deload: !!$("deloadChk")?.checked });
+  const d = await post({ action:"start", day: state.day, session_date: localToday(), bodyweight: $("bw").value, sleep: $("sleep").value, energy: $("energy").value, soreness: $("sore").value, deload: !!$("deloadChk")?.checked });
   await openDay(state.day); // re-fetch so today's prescription reflects readiness and deload
 };
 async function removeCurrentExercise() {
@@ -3169,7 +3170,7 @@ function bootShot(name) {
   $("btnOut").style.display = "inline-block";
   const ring = (label, current, goal) => ({ ready: true, label, current, goal, pct: Math.round((current / goal) * 1000) / 10 });
   state.profile = { target_calories: 2000, target_protein: 200, target_hydration_oz: 128, goal_bodyweight: 210, start_bodyweight: 246 };
-  state.latestWeighIn = { pounds: 248.6, log_date: chicagoToday() };
+  state.latestWeighIn = { pounds: 248.6, log_date: localToday() };
   state.scansReady = true;
   state.physique = {
     ready: true, overall: 35.4, weight: { current: 248.6, goal: 210 },
@@ -3288,13 +3289,14 @@ function bootShot(name) {
     state.v3.active = true;
     state.v3.phase = "ironman";
     state.v3.lift_week = { done: 2, goal: 3, met: false };
-    const today = chicagoToday();
-    const dt = new Date(today + "T00:00:00Z");
-    const delta = dt.getUTCDay() === 0 ? -6 : 1 - dt.getUTCDay();
-    const start = new Date(dt.getTime() + delta * 86400000);
-    const iso = (d) => d.toISOString().slice(0, 10);
+    const today = localToday();
+    const parts = today.split("-").map(Number);
+    const start = new Date(parts[0], parts[1] - 1, parts[2]);
+    const delta = start.getDay() === 0 ? -6 : 1 - start.getDay();
+    start.setDate(start.getDate() + delta);
+    const iso = (offset) => localToday(new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset));
     const names = [["Mon", "Push A", "Easy swim", "push_a", "swim"], ["Tue", null, "Steady bike", null, "bike"], ["Wed", "Pull A", "Easy run", "pull_a", "run"], ["Thu", null, "Swim drills", null, "swim"], ["Fri", "Legs A", null, "legs_a", null], ["Sat", null, "Long bike", null, "bike"], ["Sun", null, "Long run", null, "run"]];
-    const days = names.map((row, i) => ({ date: iso(new Date(start.getTime() + i * 86400000)), weekday: row[0], lift_label: row[1], cardio_title: row[2], lift: row[3], cardio: row[4], before: false, race: false, off: !row[1] && !row[2] }));
+    const days = names.map((row, i) => ({ date: iso(i), weekday: row[0], lift_label: row[1], cardio_title: row[2], lift: row[3], cardio: row[4], before: false, race: false, off: !row[1] && !row[2] }));
     state.v3.plan = { weeks: [{ week: 4, phase: "base", days }] };
     state.weekShift = 0;
     showPane("Train");
@@ -3367,6 +3369,29 @@ function bootShot(name) {
     show("sWork");
     return;
   }
+  if (name === "legpress") {
+    state.block = "v3";
+    state.session = { id: 62, prehab_done: true, pain_before: {}, pain_after: {} };
+    state.prehab = null;
+    state.finisher = "";
+    state.exercises = [{ id: 91, name: "Leg Press", kind: "double", sets: 4, rep_low: 12, rep_high: 15, unilateral: false }];
+    state.suggestions = [{
+      exercise_id: 91, planned_exercise_id: 91, name: "Leg Press", kind: "double", unilateral: false,
+      sets: 4, load: 595, reps: 10, status: "reps", light: "green",
+      why: "Same 595. Beat last time: at least 10 on every set.",
+      last: { date: "2026-12-04", load: 595, reps: [9, 9, 9], avg_rir: 1, max_pain: 1 },
+      options: [],
+    }];
+    state.logged = [];
+    state.focusAt = 0;
+    $("v3Start").hidden = true;
+    $("startBox").style.display = "none";
+    $("wTitle").textContent = "Legs A";
+    $("wDayLabel").textContent = "Legs A";
+    renderWork();
+    show("sWork");
+    return;
+  }
   if (name === "cal") {
     calMonth = "2026-12";
     histView = "cal";
@@ -3396,13 +3421,14 @@ function bootShot(name) {
     return;
   }
   if (name === "week") {
-    const today = chicagoToday();
-    const dt = new Date(today + "T00:00:00Z");
-    const delta = dt.getUTCDay() === 0 ? -6 : 1 - dt.getUTCDay();
-    const start = new Date(dt.getTime() + delta * 86400000);
-    const iso = (d) => d.toISOString().slice(0, 10);
+    const today = localToday();
+    const parts = today.split("-").map(Number);
+    const start = new Date(parts[0], parts[1] - 1, parts[2]);
+    const delta = start.getDay() === 0 ? -6 : 1 - start.getDay();
+    start.setDate(start.getDate() + delta);
+    const iso = (offset) => localToday(new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset));
     const names = [["Mon", "Push A", "Easy swim"], ["Tue", null, "Steady bike"], ["Wed", "Pull A", "Easy run"], ["Thu", null, "Swim drills"], ["Fri", "Legs A", null], ["Sat", null, "Long bike"], ["Sun", null, "Long run"]];
-    const days = names.map((row, i) => ({ date: iso(new Date(start.getTime() + i * 86400000)), weekday: row[0], lift_label: row[1], cardio_title: row[2], before: false, race: false, off: !row[1] && !row[2] }));
+    const days = names.map((row, i) => ({ date: iso(i), weekday: row[0], lift_label: row[1], cardio_title: row[2], before: false, race: false, off: !row[1] && !row[2] }));
     state.v3.plan = { weeks: [{ week: 4, phase: "base", days }] };
     state.v3.active = true;
     state.weekShift = 0;
