@@ -2,11 +2,11 @@
 // GET /api/train-next?board=1 -> dashboard and trend scoreboard for every exercise with a goal
 // Header: Authorization: Bearer <access_token>
 import { json, db, requireUser, ensureSeeded, scoreboard, deloadCheck, historyByExercise, readiness, sessionStats, PREHAB, buildSlotSuggestion, migrationError, targetsOf, schemaMissing, calendarDate, weightProgress, profilePatchForSean, shouldSeedWeighIn, seanWeightDefaults, liftingDaysFromSets, summarizeLiftingMonths, physiqueView, substitutionOptions } from "../lib/train.js";
-import { assembleV3, splitByKey, splitByDay, sportByDay, matchSplit, progressStrength, cardioPrescription, dayOn, recentWeeks, addDays, mondayOf, v3MigrationMessage, adaptSplit, playbookSwap, historyForExercise } from "../lib/train-v3.js";
+import { assembleV3, splitByKey, splitByDay, sportByDay, matchSplit, progressStrength, cardioPrescription, dayOn, recentWeeks, addDays, mondayOf, v3MigrationMessage, adaptSplit, playbookSwap, historyForExercise, isF3Session, trainedDates } from "../lib/train-v3.js";
 
 // Consecutive planned sessions finished without missing two in a row (Rule 07: never miss twice).
 function streakOf(sessions) {
-  const done = sessions.filter((s) => s.finished && s.modality !== "cardio" && Number(s.workout_day) < 21).map((s) => s.session_date).sort().reverse();
+  const done = sessions.filter((s) => s.finished && (isF3Session(s) || (s.modality !== "cardio" && Number(s.workout_day) < 21))).map((s) => s.session_date).sort().reverse();
   if (!done.length) return { count: 0, last: null };
   const uniq = [...new Set(done)];
   let count = 1;
@@ -26,7 +26,14 @@ export default async function handler(req, res) {
     if (req.query.history === "1") {
       const today = calendarDate(req.query.on);
       const rows = await loggedSetsSince(uid, "2026-08-31T05:00:00Z");
-      const dates = liftingDaysFromSets(rows, today);
+      let f3Dates = [];
+      try {
+        const logged = await db(`sessions?user_id=eq.${uid}&modality=eq.f3&finished=eq.true&select=session_date`) || [];
+        f3Dates = logged.map((row) => row.session_date);
+      } catch (e) {
+        if (!schemaMissing(e) && !v3MigrationMessage(e)) throw e;
+      }
+      const dates = trainedDates(liftingDaysFromSets(rows, today), f3Dates, today);
       const weeks = await volumeWeeks(uid, today);
       return json(res, 200, { today, months: summarizeLiftingMonths({ dates, today }), weeks });
     }
@@ -151,10 +158,15 @@ export default async function handler(req, res) {
         if (mine.length) pushBlock(ex, mine, swapFrom[ex.id]);
       }
       const day = String(sess.session_date).slice(0, 10);
+      let f3 = null;
+      if (isF3Session(sess)) {
+        try { f3 = (await db(`f3_logs?user_id=eq.${uid}&session_id=eq.${sid}&select=log_date,duration_min,ao,q,rpe,notes&order=id.desc&limit=1`))?.[0] || null; }
+        catch (e) { if (!schemaMissing(e) && !v3MigrationMessage(e)) throw e; }
+      }
       const nutrition = (await optionalFood(`nutrition_logs?user_id=eq.${uid}&log_date=eq.${day}&select=log_date,calories,protein,carbs,fat`))?.[0] || null;
       const meals = await optionalFood(`nutrition_meals?user_id=eq.${uid}&log_date=eq.${day}&select=id,log_date,items,calories,protein,carbs,fat,note&order=id`) || [];
       const hydration = (await optionalFood(`hydration_logs?user_id=eq.${uid}&log_date=eq.${day}&select=log_date,ounces`))?.[0] || null;
-      return json(res, 200, { session: sess, detail, nutrition, meals, hydration });
+      return json(res, 200, { session: sess, detail, f3, nutrition, meals, hydration });
     }
 
     const split = req.query.split ? splitByKey(String(req.query.split)) : (day >= 11 ? splitByDay(day) : null);

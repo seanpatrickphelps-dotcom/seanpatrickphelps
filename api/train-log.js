@@ -8,7 +8,7 @@
 //   { action:"swap",   session_id, planned_exercise_id, replacement_name|null }  -> { suggestion }
 //   { action:"nutrition", date, calories, protein, carbs, fat }                  -> { nutrition }
 import { json, db, requireUser, ensureSeeded, suggest, historyByExercise, readiness, sessionStats, buildSlotSuggestion, substitutionOptions, normalizeName, replacementKind, cleanMacro, migrationError, saveSetRow, editSetPatch, setGroupQuery, renumberPlan, publicSet, calendarDate, isCalendarDate } from "../lib/train.js";
-import { benchUnlockFromSet, cleanCardio, splitByKey, workoutDayFor, matchSplit, v3MigrationMessage, adaptSplit, playbookSwap, namesForSplit, progressStrength, historyForExercise } from "../lib/train-v3.js";
+import { benchUnlockFromSet, cleanCardio, cleanF3, F3_DAY, splitByKey, workoutDayFor, matchSplit, v3MigrationMessage, adaptSplit, playbookSwap, namesForSplit, progressStrength, historyForExercise } from "../lib/train-v3.js";
 import { PERSONA, VOICE } from "../lib/coach-kb.js";
 
 export default async function handler(req, res) {
@@ -24,6 +24,7 @@ export default async function handler(req, res) {
     if (b.action === "phase") return await savePhase(res, uid, b);
     if (b.action === "goal703") return await saveGoal703(res, uid, b);
     if (b.action === "cardio") return await saveCardio(res, uid, b);
+    if (b.action === "f3") return await saveF3(res, uid, b);
 
     if (b.action === "start") {
       const patch = { bodyweight: num(b.bodyweight), sleep: num(b.sleep), energy: num(b.energy), soreness: num(b.soreness), deload: !!b.deload };
@@ -362,6 +363,27 @@ async function saveGoal703(res, uid, b) {
   } catch (e) {
     const msg = v3MigrationMessage(e);
     if (msg) return json(res, 400, { error: msg });
+    throw e;
+  }
+}
+
+async function saveF3(res, uid, b) {
+  const cleaned = cleanF3(b);
+  if (cleaned.error) return json(res, 400, { error: cleaned.error });
+  const value = cleaned.value;
+  let sid = null;
+  try {
+    const row = await db("sessions", { method: "POST", body: { user_id: uid, workout_day: F3_DAY, modality: "f3", session_date: value.log_date, finished: false } });
+    sid = row[0].id;
+    const saved = await db("f3_logs", { method: "POST", body: { user_id: uid, session_id: sid, ...value, updated_at: new Date().toISOString() } });
+    await db(`sessions?id=eq.${sid}&user_id=eq.${uid}`, { method: "PATCH", body: { finished: true }, prefer: "return=minimal" });
+    return json(res, 200, { ok: true, session_id: sid, log: saved?.[0] || null });
+  } catch (e) {
+    if (sid) {
+      try { await db(`sessions?id=eq.${sid}&user_id=eq.${uid}`, { method: "DELETE", prefer: "return=minimal" }); } catch (err) { /* the log did not land, so the empty session should not stay */ }
+    }
+    const msg = v3MigrationMessage(e);
+    if (msg) return json(res, 400, { error: "F3 logging needs the latest database update. Existing workouts stay as they are." });
     throw e;
   }
 }

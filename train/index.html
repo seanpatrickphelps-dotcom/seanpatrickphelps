@@ -501,6 +501,8 @@ body.in #paneToday .instrument{overflow:hidden;gap:0}
 .rings.pair{justify-content:center;gap:22px}
 .rings.pair .ring{flex:0 1 132px}
 .choice,.sportpick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px;width:100%;max-width:100%;min-width:0}
+.choice.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.choice.three button{font-size:14px;padding:10px 4px}
 .choice button,.sportpick button{box-sizing:border-box;width:100%;max-width:100%;min-width:0;border:0;border-radius:14px;background:#1A211F;color:#EFEEE7;font:600 16px/1.15 var(--sans);min-height:48px;padding:10px 8px;cursor:pointer}
 .choice button{min-height:52px}
 .sportpick button{min-height:48px;font-size:15px}
@@ -697,24 +699,27 @@ body.in #days .day .n.wd{width:54px;min-width:54px;flex:none;font-size:15px;font
 const API = "/api";
 const DAYS = {1:"Bench Strength",2:"Heavy Pull",3:"Posterior Chain",4:"Bench Volume",5:"Athletic Pull"};
 const SPLIT_TAG = { push_a: "Push A", push_b: "Push B", pull_a: "Pull A", pull_b: "Pull B", legs_a: "Legs A", legs_b: "Legs B" };
+function isF3(s) { return !!s && (s.modality === "f3" || s.sport === "f3"); }
 function sessionTag(s) {
   if (!s) return "";
+  if (isF3(s)) return "F3";
   if (s.split_key && SPLIT_TAG[s.split_key]) return SPLIT_TAG[s.split_key];
   if (s.modality === "cardio" || Number(s.workout_day) >= 21) return s.sport ? capWord(String(s.sport)) : "Cardio";
   return `W${s.workout_day}`;
 }
 function sessionTitle(s) {
   if (!s) return "";
-  if ((s.split_key && SPLIT_TAG[s.split_key]) || s.modality === "cardio" || Number(s.workout_day) >= 21) return sessionTag(s);
+  if (isF3(s) || (s.split_key && SPLIT_TAG[s.split_key]) || s.modality === "cardio" || Number(s.workout_day) >= 21) return sessionTag(s);
   return DAYS[s.workout_day] || `Workout ${s.workout_day}`;
 }
 function sessionMeta(s) {
   if (!s) return "";
-  if ((s.split_key && SPLIT_TAG[s.split_key]) || s.modality === "cardio" || Number(s.workout_day) >= 21) return sessionTag(s);
+  if (isF3(s) || (s.split_key && SPLIT_TAG[s.split_key]) || s.modality === "cardio" || Number(s.workout_day) >= 21) return sessionTag(s);
   return `Workout ${s.workout_day}`;
 }
 function sessionFamily(s) {
   if (!s) return "";
+  if (isF3(s)) return "f3";
   const key = s.split_key || "";
   if (key.startsWith("push")) return "push";
   if (key.startsWith("pull")) return "pull";
@@ -722,7 +727,7 @@ function sessionFamily(s) {
   if (s.modality === "cardio" || Number(s.workout_day) >= 21) return "cardio";
   return "early";
 }
-const FAMCOL = { push: "#164E78", pull: "#4C3C78", legs: "#1E5C38", cardio: "#0C5C62", early: "#6A4A27" };
+const FAMCOL = { push: "#164E78", pull: "#4C3C78", legs: "#1E5C38", cardio: "#0C5C62", early: "#6A4A27", f3: "#5A3D6B" };
 function shownSessions(ss) {
   const ordered = [...ss].sort((a, b) => {
     const fin = (b.finished ? 1 : 0) - (a.finished ? 1 : 0);
@@ -807,10 +812,10 @@ function applyFocus() {
   const exercises = cards.filter((c) => !c.dataset.deck);
   const exAt = exercises.indexOf(card);
   const deck = card.dataset.deck;
-  $("focusCount").textContent = deck === "warm" ? "Warm-up" : deck === "finish" ? "Finisher" : deck === "after" ? "After" : deck === "cardio" ? "Log" : `Exercise ${exAt + 1} of ${exercises.length}`;
+  $("focusCount").textContent = deck === "warm" ? "Warm-up" : deck === "finish" ? "Finisher" : deck === "after" ? "After" : deck === "cardio" ? "Log" : deck === "f3" ? "F3" : `Exercise ${exAt + 1} of ${exercises.length}`;
   $("focusDots").innerHTML = cards.map((_, i) => `<button type="button" class="${i === state.focusAt ? "on" : ""}" data-jump="${i}" aria-label="Go to card ${i + 1}"></button>`).join("");
   $("focusPrev").disabled = state.focusAt === 0;
-  $("focusNext").textContent = state.focusAt === cards.length - 1 ? (state.block === "cardio" ? "Log" : "Finish") : "Next";
+  $("focusNext").textContent = state.focusAt === cards.length - 1 ? (state.block === "cardio" || state.block === "f3" ? "Log" : "Finish") : "Next";
   $("focusChange").disabled = !card.querySelector(".swapopen");
   const lifting = !card.dataset.deck;
   if ($("focusExtra")) $("focusExtra").hidden = !lifting;
@@ -877,7 +882,7 @@ $("keepEx").onclick = () => {
 $("yesRemove").onclick = () => removeCurrentExercise();
 $("focusNext").onclick = () => {
   const n = document.querySelectorAll("#exList .ex").length;
-  if ((state.focusAt || 0) >= n - 1) { if (state.block === "cardio") logCardio(); else $("finishBtn").click(); }
+  if ((state.focusAt || 0) >= n - 1) { if (state.block === "f3") logF3(); else if (state.block === "cardio") logCardio(); else $("finishBtn").click(); }
   else stepFocus(1);
 };
 $("swapShade").onclick = () => { const c = document.querySelector(".swapcancel"); if (c) c.click(); };
@@ -1671,7 +1676,7 @@ function renderCalendar(d) {
   $("cal").innerHTML = `<div class="caltop"><button type="button" id="calBack">Months</button></div><div class="hd2"><button type="button" data-nav="-1" aria-label="Previous month" ${prevOk?"":"disabled"}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5L9 12l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="m">${label}</span><button type="button" data-nav="1" aria-label="Next month" ${nextOk?"":"disabled"}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.5L15 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="dow"><div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div></div>
     <div class="grid2">${cells}</div>
-    <div class="legend"><span><i style="background:${FAMCOL.push}"></i>Push</span><span><i style="background:${FAMCOL.pull}"></i>Pull</span><span><i style="background:${FAMCOL.legs}"></i>Legs</span><span><i style="background:${FAMCOL.cardio}"></i>Cardio</span><span><i style="background:${FAMCOL.early}"></i>W days</span><span><i class="open"></i>Unfinished</span><span><i class="pain"></i>Pain 3+</span><span><i class="food"></i>Food logged</span></div>
+    <div class="legend"><span><i style="background:${FAMCOL.push}"></i>Push</span><span><i style="background:${FAMCOL.pull}"></i>Pull</span><span><i style="background:${FAMCOL.legs}"></i>Legs</span><span><i style="background:${FAMCOL.cardio}"></i>Cardio</span><span><i style="background:${FAMCOL.f3}"></i>F3</span><span><i style="background:${FAMCOL.early}"></i>W days</span><span><i class="open"></i>Unfinished</span><span><i class="pain"></i>Pain 3+</span><span><i class="food"></i>Food logged</span></div>
     <div class="sum">${finished.length} session${finished.length===1?"":"s"} this month${bw.length?` · bodyweight ${bw[0]} to ${bw.at(-1)}`:""}${d.streak?.count?` · ${d.streak.count} in a row`:""}${fedCount?` · food on ${fedCount} day${fedCount===1?"":"s"}`:""}</div>`;
   $("calBack").onclick = () => showMonthList();
   $("cal").querySelectorAll("[data-nav]").forEach(b => b.onclick = () => { if (!b.disabled) nudgeMonth(Number(b.dataset.nav)); });
@@ -1711,7 +1716,8 @@ async function openSession(sid) {
   $("dTitle").textContent = sessionTitle(s);
   const bits = [s.bodyweight?`Bodyweight ${s.bodyweight}`:"", s.readiness?`Readiness ${s.readiness.toUpperCase()}`:"", s.deload?"Deload":""].filter(Boolean).join(" · ");
   $("dReadout").innerHTML = (bits?`<p class="lead">${bits}</p>`:"") + (s.readout?`<div class="readout">${s.readout.replace(/\n/g,"<br>")}</div>`:"");
-  $("dBody").innerHTML = d.detail.map(x => {
+  const f3Line = d.f3 ? [d.f3.duration_min ? `${d.f3.duration_min} min` : "", d.f3.ao ? `AO ${d.f3.ao}` : "", d.f3.q ? `Q ${d.f3.q}` : "", d.f3.rpe ? `RPE ${d.f3.rpe}` : "", d.f3.notes || ""].filter(Boolean).map(esc).join("<br>") : "";
+  $("dBody").innerHTML = f3Line ? `<p class="lead">${f3Line}</p>` : d.detail.map(x => {
     const rows = x.sets.map(t => {
       const kind = t.set_kind === "heavy" ? "HVY " : t.set_kind === "benchmark" ? "MAX " : t.set_kind === "warm" ? "WARM " : "";
       const label = `${kind}${t.side?t.side+" ":""}${t.load!=null?t.load+"x":""}${t.reps??(t.seconds+"s")}${t.assist_load?` (assist ${t.assist_load})`:""}${t.rir!=null?` @${t.rir}`:""}${t.pain?` pain ${t.pain}`:""}`;
@@ -2398,6 +2404,7 @@ async function loadHome() {
   if (d.last_bodyweight) $("bw").value = d.last_bodyweight;
   if (d.open_session && !state.leftSession) {
     if (d.open_session.split_key) { await resumeSplit(d.open_session.split_key); return; }
+    if (d.open_session.modality === "f3") { show("sHome"); say("Ready"); return; }
     if (d.open_session.modality === "cardio" && d.open_session.sport) { await resumeCardio(d.open_session.sport); return; }
     await openDay(d.open_session.workout_day); return;
   }
@@ -2424,7 +2431,7 @@ function renderUpperDays() {
   $("dash").innerHTML = dashHtml(state.dashboardCache || {});
   const bench = state.v3 && state.v3.bench;
   const line = bench && bench.best ? `Bench ${Math.round(bench.best.load)}. ${bench.hit ? "225 is in." : bench.remaining + " lb to 225."}` : "Bench. Log a working set to see the path to 225.";
-  $("days").innerHTML = `<div class="choice"><button type="button" class="on" data-pick="lift">Lifting</button><button type="button" data-pick="cardio">Cardio</button></div>` + Object.keys(DAYS).map(k => `<div class="day" role="button" tabindex="0" data-day="${k}"><div class="n serif">${k}</div><div class="l">${DAYS[k]}</div></div>`).join("") + `<p class="planline">${line}</p><button type="button" class="btn ghost" id="previewPlan">Preview the 70.3 week</button>`;
+  $("days").innerHTML = `<div class="choice three"><button type="button" class="on" data-pick="lift">Lifting</button><button type="button" data-pick="cardio">Cardio</button><button type="button" data-pick="f3">F3</button></div>` + Object.keys(DAYS).map(k => `<div class="day" role="button" tabindex="0" data-day="${k}"><div class="n serif">${k}</div><div class="l">${DAYS[k]}</div></div>`).join("") + `<p class="planline">${line}</p><button type="button" class="btn ghost" id="previewPlan">Preview the 70.3 week</button>`;
   $("days").querySelectorAll(".day").forEach(el => {
     const go = () => openDay(Number(el.dataset.day));
     el.onclick = go;
@@ -2433,6 +2440,8 @@ function renderUpperDays() {
   $("previewPlan").onclick = () => { state.previewPlan = true; state.weekShift = 0; renderTrain(); };
   const cardioPick = $("days").querySelector("[data-pick=cardio]");
   if (cardioPick) cardioPick.onclick = () => { state.planDay = null; showChoice(); };
+  const f3Pick = $("days").querySelector("[data-pick=f3]");
+  if (f3Pick) f3Pick.onclick = () => showF3Form();
 }
 function currentWeekIndex() {
   const weeks = state.v3?.plan?.weeks || [];
@@ -2492,11 +2501,12 @@ function showChoice() {
   $("startBox").style.display = "none";
   $("wTitle").textContent = prep ? "Today" : "Cardio";
   $("wDayLabel").textContent = day ? day.weekday : "Baseline";
-  $("v3Start").innerHTML = `<p class="planline">${esc(line)}</p><div class="choice"><button type="button" data-pick="lift">Lifting</button><button type="button" class="${prep ? "" : "on"}" data-pick="cardio">Cardio</button></div><div id="pickNext"></div>`;
+  $("v3Start").innerHTML = `<p class="planline">${esc(line)}</p><div class="choice three"><button type="button" data-pick="lift">Lifting</button><button type="button" class="${prep ? "" : "on"}" data-pick="cardio">Cardio</button><button type="button" data-pick="f3">F3</button></div><div id="pickNext"></div>`;
   $("exList").innerHTML = "";
   $("readyBox").innerHTML = "";
   document.body.classList.remove("focus");
   $("v3Start").querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => {
+    if (b.dataset.pick === "f3") { showF3Form(); return; }
     if (b.dataset.pick === "lift") {
       if (!prep) { show("sHome"); renderTrain(); return; }
       showLiftMenu(day && day.lift || state.v3?.suggestion?.lift || "push_a");
@@ -2697,6 +2707,42 @@ async function logCardio() {
     show("sDone");
     say("Ready");
   } catch (e) { say(e.message); }
+}
+function showF3Form() {
+  state.block = "f3";
+  state.session = { modality: "f3" };
+  state.cardioForm = { minutes: 0, rpe: "" };
+  state.exercises = [];
+  state.prehab = null;
+  state.focusAt = 0;
+  $("v3Start").hidden = true;
+  $("startBox").style.display = "none";
+  $("wTitle").textContent = "F3";
+  $("wDayLabel").textContent = "Extra";
+  $("finishBtn").style.display = "none";
+  $("readyBox").innerHTML = "";
+  $("exList").innerHTML = `<div class="ex deck" data-deck="f3" data-block="0"><div class="deckcard"><div class="kicker">F3</div><div class="nm">Beatdown</div><p class="planline">Extra session. It does not replace the lift or the cardio plan.</p><div class="cardiofields"><div class="wide"><div class="lbl">Date</div><input type="date" id="f3Date" value="${localToday()}" aria-label="Date"></div>${stepperHtml("minutes", "Minutes", 0, 1)}<div class="wide"><div class="lbl">AO</div><input id="f3Ao" aria-label="AO" placeholder="Location"></div><div class="wide"><div class="lbl">Q</div><input id="f3Q" aria-label="Q" placeholder="Leader"></div><div class="lbl wide">RPE</div><div class="pills">${[1,2,3,4,5,6,7,8,9,10].map((n) => `<button type="button" data-crpe="${n}">${n}</button>`).join("")}</div><textarea class="notebox" id="f3Notes" aria-label="Notes" placeholder="What the beatdown included"></textarea></div></div></div>`;
+  wire();
+  applyFocus();
+  show("sWork");
+  say("Ready");
+}
+async function logF3() {
+  const date = ($("f3Date") && $("f3Date").value) || "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { say("Add a date."); return; }
+  const minutes = Number(state.cardioForm && state.cardioForm.minutes) || 0;
+  const rpe = state.cardioForm && state.cardioForm.rpe ? Number(state.cardioForm.rpe) : "";
+  say("Saving");
+  try {
+    await post({ action: "f3", session_date: date, duration_min: minutes || "", ao: ($("f3Ao") && $("f3Ao").value) || "", q: ($("f3Q") && $("f3Q").value) || "", rpe, notes: ($("f3Notes") && $("f3Notes").value) || "" });
+    state.session = null;
+    state.block = null;
+    state.cardioForm = {};
+    $("readout").innerHTML = `<span class="serif">F3 logged.</span>${esc(date)}`;
+    $("nextList").innerHTML = "";
+    show("sDone");
+    say("Ready");
+  } catch (e) { say(e.message || "That did not save."); }
 }
 function openRaceDay() {
   $("v3Start").hidden = false;
@@ -2924,6 +2970,8 @@ function wire() {
   });
   const log = $("logCardio");
   if (log) log.onclick = () => logCardio();
+  const logF3Btn = $("logF3");
+  if (logF3Btn) logF3Btn.onclick = () => logF3();
   document.querySelectorAll(".whyb").forEach(b => b.onclick = () => { const why = b.closest(".ex")?.querySelector(".why") || b.nextElementSibling; if (why) why.classList.toggle("on"); });
   document.querySelectorAll(".set").forEach(row => {
     row.querySelectorAll("input,select").forEach(el => {
@@ -3369,6 +3417,21 @@ function bootShot(name) {
     show("sWork");
     return;
   }
+  if (name === "f3") {
+    showF3Form();
+    const ao = $("f3Ao");
+    const q = $("f3Q");
+    const notes = $("f3Notes");
+    if (ao) ao.value = "The Dump";
+    if (q) q.value = "Hawkeye";
+    if (notes) notes.value = "Burpees, merkins, and a coupon carry.";
+    if (state.cardioForm) state.cardioForm.minutes = 50;
+    const fig = document.querySelector("[data-cfig='minutes']");
+    if (fig) fig.textContent = "50";
+    const pill = document.querySelector("[data-crpe='7']");
+    if (pill) pill.click();
+    return;
+  }
   if (name === "legpress") {
     state.block = "v3";
     state.session = { id: 62, prehab_done: true, pain_before: {}, pain_after: {} };
@@ -3406,6 +3469,7 @@ function bootShot(name) {
         { id: 4, session_date: "2026-12-04", workout_day: 22, modality: "cardio", sport: "bike", finished: true },
         { id: 5, session_date: "2026-12-05", workout_day: 2, finished: true },
         { id: 60, session_date: "2026-12-06", workout_day: 13, split_key: "pull_a", finished: true },
+        { id: 62, session_date: "2026-12-06", workout_day: 31, modality: "f3", finished: true },
         { id: 7, session_date: "2026-12-07", workout_day: 23, modality: "cardio", sport: "run", finished: true },
         { id: 8, session_date: "2026-12-08", workout_day: 15, split_key: "legs_a", finished: true },
         { id: 81, session_date: "2026-12-08", workout_day: 23, modality: "cardio", sport: "run", finished: true },
@@ -3415,6 +3479,7 @@ function bootShot(name) {
         { id: 12, session_date: "2026-12-12", workout_day: 11, split_key: "push_a", finished: false },
         { id: 13, session_date: "2026-12-13", workout_day: 21, modality: "cardio", sport: "swim", finished: true, pain: 3 },
         { id: 15, session_date: "2026-12-15", workout_day: 3, finished: true },
+        { id: 63, session_date: "2026-12-16", workout_day: 31, modality: "f3", finished: true },
       ],
       nutrition: [], meals: [{ id: 1, log_date: "2026-12-06", items: "eggs" }, { id: 2, log_date: "2026-12-01", items: "oats" }], hydration: [], streak: { count: 3 },
     });

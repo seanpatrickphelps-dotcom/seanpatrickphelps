@@ -1,5 +1,5 @@
-// train-v39: a session keeps the phone's calendar day, including an evening in Chicago.
-const VERSION = "train-v39";
+// train-v40: log an F3 beatdown as an extra session, shown on the calendar.
+const VERSION = "train-v40";
 const SHELL = ["/train/index.html", "/train/fonts/Geist-Variable.woff2", "/train/manifest.json", "/train/icon-192.png", "/train/icon-512.png"];
 
 self.addEventListener("install", (e) => {
