@@ -163,10 +163,18 @@ export default async function handler(req, res) {
         try { f3 = (await db(`f3_logs?user_id=eq.${uid}&session_id=eq.${sid}&select=log_date,duration_min,ao,q,rpe,notes&order=id.desc&limit=1`))?.[0] || null; }
         catch (e) { if (!schemaMissing(e) && !v3MigrationMessage(e)) throw e; }
       }
+      let cardio = null;
+      if (sess.modality === "cardio" || ["swim", "bike", "run", "brick"].includes(sess.sport)) {
+        try {
+          cardio = (await db(`cardio_logs?user_id=eq.${uid}&session_id=eq.${sid}&select=id,log_date,sport,distance_yd,distance_mi,duration_sec,avg_power,avg_hr,rpe,notes,blocks,planned_key&order=id.desc&limit=1`))?.[0] || null;
+        } catch (e) {
+          if (!schemaMissing(e) && !v3MigrationMessage(e)) throw e;
+        }
+      }
       const nutrition = (await optionalFood(`nutrition_logs?user_id=eq.${uid}&log_date=eq.${day}&select=log_date,calories,protein,carbs,fat`))?.[0] || null;
       const meals = await optionalFood(`nutrition_meals?user_id=eq.${uid}&log_date=eq.${day}&select=id,log_date,items,calories,protein,carbs,fat,note&order=id`) || [];
       const hydration = (await optionalFood(`hydration_logs?user_id=eq.${uid}&log_date=eq.${day}&select=log_date,ounces`))?.[0] || null;
-      return json(res, 200, { session: sess, detail, f3, nutrition, meals, hydration });
+      return json(res, 200, { session: sess, detail, f3, cardio, nutrition, meals, hydration });
     }
 
     const split = req.query.split ? splitByKey(String(req.query.split)) : (day >= 11 ? splitByDay(day) : null);
