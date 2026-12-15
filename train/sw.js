@@ -1,5 +1,5 @@
-// train-v40: log an F3 beatdown as an extra session, shown on the calendar.
-const VERSION = "train-v40";
+// train-v41: tap a cardio number to type it, the same way a lift opens.
+const VERSION = "train-v41";
 const SHELL = ["/train/index.html", "/train/fonts/Geist-Variable.woff2", "/train/manifest.json", "/train/icon-192.png", "/train/icon-512.png"];
 
 self.addEventListener("install", (e) => {

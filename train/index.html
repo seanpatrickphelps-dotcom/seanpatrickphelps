@@ -522,9 +522,11 @@ body.in #days .day .n.wd{width:54px;min-width:54px;flex:none;font-size:15px;font
 .rxrow span{font-variant-numeric:tabular-nums}
 .cardiofields{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:10px}
 .cardiofields .wide,.cardiofields .pills,.cardiofields .notebox,.cardiofields .btn{grid-column:1 / -1}
-.cardiofields .dial{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center}
-.cardiofields .fig{min-height:36px;font:560 22px/1 var(--sans);background:none;border:0;color:inherit;padding:0}
-.cardiofields .step{width:36px;height:36px;font-size:18px}
+.cardiofields .dial{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}
+.cardiofields .fig{min-height:44px;font:560 28px/1 var(--sans);background:none;border:0;color:inherit;padding:0;cursor:pointer}
+.cardiofields .step{width:44px;height:44px;font-size:20px}
+#padHint{text-align:center;color:#9BA2A6;font:13px/1.35 var(--sans);margin:0 0 6px}
+#padHint[hidden]{display:none}
 .day.today{box-shadow:inset 3px 0 0 #3E97BC}
 .day small{display:block;color:#9BA2A6;font-size:12px;font-weight:500;margin-top:2px}
 .vol{padding:8px 0 10px;border-bottom:1px solid #2c3834}
@@ -682,7 +684,7 @@ body.in #days .day .n.wd{width:54px;min-width:54px;flex:none;font-size:15px;font
 <div id="swapShade" hidden></div>
 <div id="padSheet" class="cover" hidden>
   <div class="coverbar"><button type="button" id="closePad">Close</button><span class="mono" id="padLabel">Number</span></div>
-  <div class="coverbody"><div id="padRead">0</div><div class="pad" id="padKeys"></div><button type="button" class="btn rust" id="padDone">Done</button></div>
+  <div class="coverbody"><div id="padRead">0</div><div id="padHint" hidden></div><div class="pad" id="padKeys"></div><button type="button" class="btn rust" id="padDone">Done</button></div>
 </div>
 <div id="phaseMoment" class="moment" hidden>
   <div class="momentcard">
@@ -904,6 +906,8 @@ $("exList").addEventListener("pointercancel", () => { gesture = null; });
 $("exList").addEventListener("click", (e) => {
   const cardioStep = e.target.closest("[data-cstep]");
   if (cardioStep) { bumpCardio(cardioStep); return; }
+  const cardioFig = e.target.closest("[data-cfig]");
+  if (cardioFig) { openCardioPad(cardioFig); return; }
   const row = e.target.closest(".set");
   if (!row || !document.body.classList.contains("focus")) return;
   if (e.target.closest(".sum") && row.classList.contains("checked")) { openSetEditor(row); return; }
@@ -918,21 +922,38 @@ $("exList").addEventListener("click", (e) => {
 });
 let padTarget = null;
 function closePad() {
+  if (padTarget && padTarget.cardio) settleCardioPad(false);
   $("padSheet").hidden = true;
   padTarget = null;
+  const hint = $("padHint");
+  if (hint) hint.hidden = true;
+  setPadExtraKey(".");
   if (!$("setSheet") || $("setSheet").hidden) document.body.classList.remove("sheet-open");
+}
+function showPad(label) {
+  const hint = $("padHint");
+  if (hint) hint.hidden = true;
+  setPadExtraKey(".");
+  $("padLabel").textContent = label;
+  $("padSheet").hidden = false;
+  document.body.classList.add("sheet-open");
 }
 function openPad(row, field) {
   const el = row.querySelector("." + field);
   if (!el || el.disabled) return;
   padTarget = { row, field };
-  $("padLabel").textContent = field === "load" ? "Weight" : field === "secs" ? "Seconds" : "Reps";
   $("padRead").textContent = el.value || "0";
-  $("padSheet").hidden = false;
-  document.body.classList.add("sheet-open");
+  showPad(field === "load" ? "Weight" : field === "secs" ? "Seconds" : "Reps");
 }
 function padKey(k) {
   if (!padTarget) return;
+  if (padTarget.cardio) {
+    const spec = CARDIO_PAD[padTarget.field];
+    if (!spec) return;
+    padTarget.buffer = appendPadBuffer(padTarget.buffer, k, spec.kind);
+    $("padRead").textContent = padTarget.buffer || "0";
+    return;
+  }
   if (padTarget.editField) {
     let v = editDraft[padTarget.editField] == null || editDraft[padTarget.editField] === "" ? "" : String(editDraft[padTarget.editField]);
     if (k === "del") v = v.slice(0, -1);
@@ -953,10 +974,10 @@ function padKey(k) {
   $("padRead").textContent = v || "0";
   syncGlide(padTarget.row);
 }
-$("padKeys").innerHTML = ["1","2","3","4","5","6","7","8","9",".","0","del"].map(k => `<button type="button" data-key="${k}">${k === "del" ? "Del" : k}</button>`).join("");
+$("padKeys").innerHTML = ["1","2","3","4","5","6","7","8","9",".","0","del"].map(k => `<button type="button" data-key="${k}"${k === "." ? " data-pad-extra" : ""}>${k === "del" ? "Del" : k}</button>`).join("");
 $("padKeys").onclick = (e) => { const b = e.target.closest("[data-key]"); if (b) padKey(b.dataset.key); };
 $("closePad").onclick = closePad;
-$("padDone").onclick = closePad;
+$("padDone").onclick = finishPad;
 $("padSheet").onclick = (e) => { if (e.target === $("padSheet")) closePad(); };
 function fieldEl(row, field) { return row.querySelector("." + field); }
 function bumpField(row, field, delta) {
@@ -1378,11 +1399,9 @@ $("setSheet").onclick = (e) => {
   if (fig) {
     const field = fig.dataset.editFig;
     padTarget = { editField: field };
-    $("padLabel").textContent = field === "load" ? "Weight" : field === "seconds" ? "Seconds" : field === "assist_load" ? "Assist" : "Reps";
     const v = editDraft[field];
     $("padRead").textContent = v == null || v === "" ? "0" : String(v);
-    $("padSheet").hidden = false;
-    document.body.classList.add("sheet-open");
+    showPad(field === "load" ? "Weight" : field === "seconds" ? "Seconds" : field === "assist_load" ? "Assist" : "Reps");
     return;
   }
   const pill = e.target.closest("[data-edit-pill]");
@@ -1406,6 +1425,12 @@ function showHist(which) {
   if (which === "month" && histView === "list") renderMonthList();
 }
 document.addEventListener("keydown", (e) => {
+  if ($("padSheet") && !$("padSheet").hidden && padTarget) {
+    if (e.key === "Enter") { e.preventDefault(); finishPad(); return; }
+    if (e.key === "Backspace") { e.preventDefault(); padKey("del"); return; }
+    if (e.key === "Escape") { e.preventDefault(); closePad(); return; }
+    if (/^[0-9.:]$/.test(e.key)) { e.preventDefault(); padKey(e.key); return; }
+  }
   if (e.key !== "Escape") return;
   if ($("padSheet") && !$("padSheet").hidden) { closePad(); return; }
   if ($("setSheet") && !$("setSheet").hidden) { closeSetEditor(); return; }
@@ -1717,7 +1742,7 @@ async function openSession(sid) {
   const bits = [s.bodyweight?`Bodyweight ${s.bodyweight}`:"", s.readiness?`Readiness ${s.readiness.toUpperCase()}`:"", s.deload?"Deload":""].filter(Boolean).join(" · ");
   $("dReadout").innerHTML = (bits?`<p class="lead">${bits}</p>`:"") + (s.readout?`<div class="readout">${s.readout.replace(/\n/g,"<br>")}</div>`:"");
   const f3Line = d.f3 ? [d.f3.duration_min ? `${d.f3.duration_min} min` : "", d.f3.ao ? `AO ${d.f3.ao}` : "", d.f3.q ? `Q ${d.f3.q}` : "", d.f3.rpe ? `RPE ${d.f3.rpe}` : "", d.f3.notes || ""].filter(Boolean).map(esc).join("<br>") : "";
-  $("dBody").innerHTML = f3Line ? `<p class="lead">${f3Line}</p>` : d.detail.map(x => {
+  const setsHtml = d.detail.map(x => {
     const rows = x.sets.map(t => {
       const kind = t.set_kind === "heavy" ? "HVY " : t.set_kind === "benchmark" ? "MAX " : t.set_kind === "warm" ? "WARM " : "";
       const label = `${kind}${t.side?t.side+" ":""}${t.load!=null?t.load+"x":""}${t.reps??(t.seconds+"s")}${t.assist_load?` (assist ${t.assist_load})`:""}${t.rir!=null?` @${t.rir}`:""}${t.pain?` pain ${t.pain}`:""}`;
@@ -1726,12 +1751,26 @@ async function openSession(sid) {
     const st = x.stats;
     const extra = [st.e1rm?`e1RM ${Math.round(st.e1rm*10)/10}`:"", st.avg_rir!=null?`avg RIR ${Math.round(st.avg_rir*10)/10}`:"", st.asymmetry!=null?`L/R gap ${st.asymmetry}%`:"", st.volume?`volume ${Math.round(st.volume)}`:""].filter(Boolean).join(" · ");
     return `<div class="exblock" data-ex="${x.exercise_id}"><div class="nm">${esc(x.name)}</div>${x.swapped_from?`<div class="small">In place of ${esc(x.swapped_from)}</div>`:""}<div class="sets2">${rows}</div><div class="exacts"><button type="button" class="swapb removehist">Remove</button></div>${extra?`<div class="small" style="margin-top:3px">${extra}</div>`:""}</div>`;
-  }).join("") || `<p class="lead">No sets logged in this session.</p>`;
+  }).join("");
+  let cardioHtml = "";
+  if (d.cardio && d.cardio.id) {
+    state.cardioEdit = formFromCardioLog(d.cardio);
+    cardioHtml = cardioEditHtml(state.cardioEdit);
+  } else state.cardioEdit = null;
+  const empty = !f3Line && !cardioHtml && !setsHtml ? `<p class="lead">No sets logged in this session.</p>` : "";
+  $("dBody").innerHTML = (f3Line ? `<p class="lead">${f3Line}</p>` : "") + cardioHtml + setsHtml + empty;
+  const saveCardio = $("saveCardioEdit");
+  if (saveCardio) saveCardio.onclick = () => saveCardioEdit();
+  if (cardioHtml) wire();
   renderDetailFood(String(s.session_date).slice(0, 10), d.nutrition || null, d.meals || [], d.hydration || null);
   show("sDetail"); say("Ready");
 }
 $("detBack").onclick = () => { show("sHome"); window.scrollTo(0,0); loadCal().catch(()=>{}); renderFood(); };
 $("dBody").onclick = async (e) => {
+  const cardioStep = e.target.closest("[data-cstep]");
+  if (cardioStep) { bumpCardio(cardioStep); return; }
+  const cardioFig = e.target.closest("[data-cfig]");
+  if (cardioFig) { openCardioPad(cardioFig); return; }
   const block = e.target.closest(".exblock");
   if (!block || !state.detailSid) return;
   const ask = () => block.querySelector(".histask");
@@ -2661,31 +2700,287 @@ function cardioBlock(block, index, last) {
   const base = inPrep() ? "" : `<p class="planline wide">Baseline. This feeds the 70.3 estimate. It does not count as a lifting day, and it does not start prep.</p>`;
   return `<div class="ex deck" data-deck="cardio" data-block="${index}"><div class="deckcard"><div class="kicker">${esc(capWord(sport))}</div><div class="nm">${esc(block.title || capWord(sport))}</div><p class="planline wide">${block.detail ? esc(block.detail) : (block.minutes ? block.minutes + " min in the plan." : "")}</p>${base}<div class="cardiofields">${stepperHtml("minutes", "Minutes", form.minutes || block.minutes || 0, 1)}${dist}${power}${stepperHtml("avg_hr", "Heart rate", form.avg_hr || 0, 1)}<div class="lbl wide">RPE</div><div class="pills">${[1,2,3,4,5,6,7,8,9,10].map((n) => `<button type="button" data-crpe="${n}" class="${Number(form.rpe) === n ? "on" : ""}">${n}</button>`).join("")}</div><input class="notebox" data-cnote placeholder="Notes" aria-label="Notes">${last ? `<button type="button" class="btn rust" id="logCardio">Log</button>` : ""}</div></div></div>`;
 }
+/* cardio-pad */
+const CARDIO_PAD = {
+  minutes: { label: "Minutes", kind: "time", min: 0, max: 24 * 60 },
+  distance_mi: { label: "Miles", kind: "decimal", min: 0, max: 300, places: 2 },
+  distance_yd: { label: "Yards", kind: "int", min: 0, max: 20000 },
+  avg_power: { label: "Watts", kind: "int", min: 0, max: 2500 },
+  avg_hr: { label: "Heart rate", kind: "int", min: 30, max: 230, optional: true },
+};
+function formatMinutes(minutes) {
+  const sec = Math.round((Number(minutes) || 0) * 60);
+  if (sec <= 0) return "0";
+  const s = sec % 60;
+  const totalMin = Math.floor(sec / 60);
+  if (s === 0) return String(totalMin);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (h > 0) return h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  return m + ":" + String(s).padStart(2, "0");
+}
+function formatCardioFig(field, value) {
+  const spec = CARDIO_PAD[field];
+  const n = Number(value);
+  if (!spec || !Number.isFinite(n) || n === 0) return "0";
+  if (field === "minutes") return formatMinutes(n);
+  if (spec.kind === "decimal") {
+    const hundredths = Math.round(n * 100) / 100;
+    const tenths = Math.round(hundredths * 10) / 10;
+    if (Math.abs(hundredths - tenths) < 1e-9) return tenths.toFixed(1);
+    return hundredths.toFixed(2);
+  }
+  return String(Math.round(n));
+}
+function appendPadBuffer(current, key, kind) {
+  let v = String(current || "");
+  if (v === "0") v = "";
+  if (key === "del") return v.slice(0, -1);
+  if (key === ".") {
+    if (kind !== "decimal" || v.includes(".")) return v;
+    return (v || "0") + ".";
+  }
+  if (key === ":") {
+    if (kind !== "time") return v;
+    const parts = v.split(":");
+    if (parts.length >= 3 || !v || v.endsWith(":")) return v;
+    return v + ":";
+  }
+  if (!/^\d$/.test(key)) return v;
+  if (kind === "decimal" && v.includes(".")) {
+    const frac = v.split(".")[1] || "";
+    if (frac.length >= 2) return v;
+  }
+  if (kind === "time" && v.includes(":")) {
+    const parts = v.split(":");
+    if (parts[parts.length - 1].length >= 2) return v;
+  }
+  return (v + key).replace(/^0+(?=\d)/, "");
+}
+function parseClock(text) {
+  if (/^\d+(\.\d+)?$/.test(text)) {
+    const places = (text.split(".")[1] || "").length;
+    if (places > 2) return null;
+    const min = Number(text);
+    if (!Number.isFinite(min) || min < 0) return null;
+    return { sec: Math.round(min * 60) };
+  }
+  const parts = String(text || "").split(":");
+  if (parts.length < 2 || parts.length > 3 || parts.some((p) => !/^\d+$/.test(p))) return null;
+  const nums = parts.map(Number);
+  if (parts.length === 2) {
+    if (nums[1] > 59) return { error: "Seconds are 0 to 59." };
+    return { sec: nums[0] * 60 + nums[1] };
+  }
+  if (nums[1] > 59 || nums[2] > 59) return { error: "Minutes and seconds are 0 to 59." };
+  return { sec: nums[0] * 3600 + nums[1] * 60 + nums[2] };
+}
+function parseCardioPad(field, raw, limits) {
+  const spec = CARDIO_PAD[field];
+  if (!spec) return { ok: false, error: "That number is not editable." };
+  const text = String(raw ?? "").trim();
+  const maxMin = limits && limits.maxMin != null ? limits.maxMin : spec.max;
+  if (text === "" || text === "0" || text === "0.0" || text === "0.00") return { ok: true, value: 0 };
+  if (spec.kind === "time") {
+    if (text.endsWith(":")) return { ok: false, error: "Enter minutes, or a time like 45:30.", incomplete: true };
+    const clock = parseClock(text);
+    if (!clock) return { ok: false, error: "Enter minutes, or a time like 45:30." };
+    if (clock.error) return { ok: false, error: clock.error };
+    const cap = maxMin * 60;
+    if (clock.sec < 0 || clock.sec > cap) return { ok: false, error: "Duration is out of range.", over: clock.sec > cap };
+    return { ok: true, value: clock.sec / 60 };
+  }
+  if (text.endsWith(".")) return { ok: false, error: "Enter a number.", incomplete: true };
+  if (!/^\d+(\.\d+)?$/.test(text)) return { ok: false, error: "Enter a number." };
+  if (spec.kind === "int" && text.includes(".")) return { ok: false, error: spec.label + " is a whole number." };
+  const n = Number(text);
+  if (!Number.isFinite(n) || n < 0) return { ok: false, error: "Enter a positive number." };
+  if (spec.kind === "decimal") {
+    const places = (text.split(".")[1] || "").length;
+    if (places > spec.places) return { ok: false, error: spec.label + " uses at most " + spec.places + " decimals." };
+  }
+  if (n < spec.min || n > spec.max) {
+    if (!(spec.optional && n === 0)) return { ok: false, error: spec.label + " is out of range.", over: n > spec.max };
+  }
+  return { ok: true, value: spec.kind === "int" ? Math.round(n) : n };
+}
+/* /cardio-pad */
 function stepperHtml(field, label, value, step) {
-  const shown = field === "distance_mi" ? (Math.round(Number(value) * 10) / 10).toFixed(1) : String(Math.round(Number(value) || 0));
-  return `<div><div class="lbl">${label}</div><div class="dial"><button type="button" class="step" data-cstep="-${step}" data-cfield="${field}" aria-label="Decrease ${label}">-</button><button type="button" class="fig" data-cfig="${field}">${shown}</button><button type="button" class="step" data-cstep="${step}" data-cfield="${field}" aria-label="Increase ${label}">+</button></div></div>`;
+  const shown = formatCardioFig(field, value);
+  return `<div><div class="lbl">${label}</div><div class="dial"><button type="button" class="step" data-cstep="-${step}" data-cfield="${field}" aria-label="Decrease ${label}">-</button><button type="button" class="fig" data-cfig="${field}" aria-label="Edit ${label}">${shown}</button><button type="button" class="step" data-cstep="${step}" data-cfield="${field}" aria-label="Increase ${label}">+</button></div></div>`;
+}
+function cardioBucketFromCard(card) {
+  const host = card && card.closest("#dBody") ? state.cardioEdit : state.cardioForm;
+  if (!host) return null;
+  const index = card ? Number(card.dataset.block) || 0 : 0;
+  return host.blocks ? host.blocks[index] : host;
+}
+function cardioPadLimits(card) {
+  if (card && card.dataset.deck === "f3") return { maxMin: 300 };
+  if (card && card.closest("#dBody")) return { maxMin: 24 * 60 };
+  if (state.block === "f3") return { maxMin: 300 };
+  return { maxMin: 24 * 60 };
+}
+function paintCardioFig(card, field, value) {
+  const fig = card && card.querySelector('[data-cfig="' + field + '"]');
+  if (fig) fig.textContent = formatCardioFig(field, value);
+}
+function setPadExtraKey(key) {
+  const b = document.querySelector("#padKeys [data-pad-extra]");
+  if (!b) return;
+  b.dataset.key = key;
+  b.textContent = key;
 }
 function bumpCardio(btn) {
   const card = btn.closest("[data-block]");
-  const index = card ? Number(card.dataset.block) : 0;
   const field = btn.dataset.cfield;
   const step = Number(btn.dataset.cstep);
-  const bucket = state.cardioForm.blocks ? state.cardioForm.blocks[index] : state.cardioForm;
-  const next = Math.max(0, Math.round(((Number(bucket[field]) || 0) + step) * 10) / 10);
+  const bucket = cardioBucketFromCard(card);
+  const spec = CARDIO_PAD[field];
+  if (!bucket || !spec || !Number.isFinite(step)) return;
+  const cur = Number(bucket[field]) || 0;
+  let next;
+  if (field === "minutes") {
+    const sec = Math.round(cur * 60) + Math.round(step * 60);
+    const max = cardioPadLimits(card).maxMin * 60;
+    next = Math.max(0, Math.min(max, sec)) / 60;
+  } else {
+    const places = spec.kind === "decimal" ? spec.places : 0;
+    const factor = 10 ** places;
+    next = Math.round((cur + step) * factor) / factor;
+    if (next < 0) next = 0;
+    if (next > spec.max) next = spec.max;
+    if (spec.optional && next > 0 && next < spec.min) next = step < 0 ? 0 : spec.min;
+  }
   bucket[field] = next;
-  const fig = card.querySelector(`[data-cfig="${field}"]`);
-  if (fig) fig.textContent = field === "distance_mi" ? next.toFixed(1) : String(Math.round(next));
+  paintCardioFig(card, field, next);
+}
+function openCardioPad(fig) {
+  const card = fig.closest("[data-block]");
+  const field = fig.dataset.cfig;
+  const spec = CARDIO_PAD[field];
+  const bucket = cardioBucketFromCard(card);
+  if (!card || !spec || !bucket) return;
+  const shown = formatCardioFig(field, bucket[field]);
+  padTarget = { cardio: true, field, card, buffer: shown === "0" ? "" : shown, original: Number(bucket[field]) || 0 };
+  $("padRead").textContent = shown;
+  const hint = $("padHint");
+  if (hint) {
+    hint.hidden = spec.kind !== "time";
+    hint.textContent = spec.kind === "time" ? "Minutes, 45:30, or 1:10:00." : "";
+  }
+  setPadExtraKey(spec.kind === "time" ? ":" : ".");
+  $("padLabel").textContent = spec.label;
+  $("padSheet").hidden = false;
+  document.body.classList.add("sheet-open");
+}
+function settleCardioPad(strict) {
+  if (!padTarget || !padTarget.cardio) return true;
+  const field = padTarget.field;
+  const card = padTarget.card;
+  let text = padTarget.buffer || "";
+  if (/[.:]$/.test(text)) text = text.slice(0, -1);
+  const parsed = parseCardioPad(field, text === "" ? "0" : text, cardioPadLimits(card));
+  const bucket = cardioBucketFromCard(card);
+  if (!bucket) return true;
+  if (parsed.ok) {
+    bucket[field] = parsed.value;
+    paintCardioFig(card, field, parsed.value);
+    return true;
+  }
+  if (strict) { say(parsed.error); return false; }
+  bucket[field] = padTarget.original;
+  paintCardioFig(card, field, padTarget.original);
+  return true;
+}
+function finishPad() {
+  if (!padTarget || !padTarget.cardio) { closePad(); return; }
+  if (!settleCardioPad(true)) return;
+  padTarget.cardio = false;
+  closePad();
+}
+function cardioFormError(sport, form) {
+  const limits = { maxMin: sport === "f3" ? 300 : 24 * 60 };
+  const fields = ["minutes", sport === "swim" ? "distance_yd" : "distance_mi", "avg_hr"];
+  if (sport === "bike") fields.splice(2, 0, "avg_power");
+  for (const field of fields) {
+    const parsed = parseCardioPad(field, formatCardioFig(field, form[field]), limits);
+    if (!parsed.ok) return parsed.error;
+  }
+  const sec = Math.round((Number(form.minutes) || 0) * 60);
+  const dist = sport === "swim" ? Number(form.distance_yd) || 0 : Number(form.distance_mi) || 0;
+  if (!sec && !dist) return "Add a distance or a time.";
+  if (form.rpe && (Number(form.rpe) < 1 || Number(form.rpe) > 10)) return "RPE is 1 to 10.";
+  return "";
+}
+function cardioMetricBody(sport, form) {
+  const part = form.sport || sport;
+  const sec = Math.round((Number(form.minutes) || 0) * 60);
+  return {
+    sport: part,
+    duration_sec: sec > 0 ? sec : null,
+    distance_mi: part === "swim" ? null : (Number(form.distance_mi) > 0 ? Number(form.distance_mi) : null),
+    distance_yd: part === "swim" ? (Number(form.distance_yd) > 0 ? Math.round(Number(form.distance_yd)) : null) : null,
+    avg_power: part === "bike" ? (Number(form.avg_power) > 0 ? Number(form.avg_power) : null) : null,
+    avg_hr: Number(form.avg_hr) > 0 ? Math.round(Number(form.avg_hr)) : null,
+    rpe: form.rpe ? Number(form.rpe) : null,
+  };
+}
+function formFromCardioLog(log) {
+  const part = (row) => ({
+    sport: row.sport,
+    minutes: Number(row.duration_sec) > 0 ? Number(row.duration_sec) / 60 : 0,
+    distance_mi: Number(row.distance_mi) || 0,
+    distance_yd: Number(row.distance_yd) || 0,
+    avg_power: Number(row.avg_power) || 0,
+    avg_hr: Number(row.avg_hr) || 0,
+    rpe: row.rpe || "",
+  });
+  if (log.sport === "brick" && Array.isArray(log.blocks) && log.blocks.length) {
+    return { id: log.id, sport: "brick", notes: log.notes || "", blocks: log.blocks.map(part) };
+  }
+  return { id: log.id, notes: log.notes || "", ...part(log) };
+}
+function cardioEditHtml(form) {
+  const metrics = (sport, block) => {
+    const dist = sport === "swim" ? stepperHtml("distance_yd", "Yards", block.distance_yd || 0, 25) : stepperHtml("distance_mi", "Miles", block.distance_mi || 0, 0.1);
+    const power = sport === "bike" ? stepperHtml("avg_power", "Watts", block.avg_power || 0, 1) : "";
+    const rpe = [1,2,3,4,5,6,7,8,9,10].map((n) => `<button type="button" data-crpe="${n}" class="${Number(block.rpe) === n ? "on" : ""}">${n}</button>`).join("");
+    return `<div class="cardiofields">${stepperHtml("minutes", "Minutes", block.minutes || 0, 1)}${dist}${power}${stepperHtml("avg_hr", "Heart rate", block.avg_hr || 0, 1)}<div class="lbl wide">RPE</div><div class="pills">${rpe}</div></div>`;
+  };
+  const blocks = form.blocks
+    ? form.blocks.map((block, i) => `<div class="exblock" data-block="${i}" data-deck="cardio"><div class="nm">${esc(capWord(block.sport))}</div>${metrics(block.sport, block)}</div>`).join("")
+    : `<div class="exblock" data-block="0" data-deck="cardio">${metrics(form.sport, form)}</div>`;
+  return `${blocks}<input class="notebox" id="cardioEditNote" aria-label="Notes" placeholder="Notes" value="${esc(form.notes || "")}"><button type="button" class="btn rust" id="saveCardioEdit">Save</button>`;
+}
+async function saveCardioEdit() {
+  const form = state.cardioEdit;
+  if (!form || !form.id) return;
+  const note = ($("cardioEditNote") && $("cardioEditNote").value) || "";
+  const err = form.blocks ? (form.blocks.map((block) => cardioFormError(block.sport, block)).find(Boolean) || "") : cardioFormError(form.sport, form);
+  if (err) { say(err); return; }
+  const metrics = form.blocks ? { blocks: form.blocks.map((block) => cardioMetricBody(block.sport, block)) } : cardioMetricBody(form.sport, form);
+  const btn = $("saveCardioEdit");
+  if (btn) btn.disabled = true;
+  say("Saving");
+  try {
+    await post({ action: "edit-cardio", id: form.id, notes: note, ...metrics });
+    say("Saved");
+    markViewsStale();
+  } catch (e) { say(e.message || "That did not save."); }
+  finally { if (btn) btn.disabled = false; }
 }
 async function logCardio() {
   const rx = state.cardioDraft && state.cardioDraft.prescription;
   if (!rx) return;
   const note = (document.querySelector("[data-cnote]") || {}).value || "";
+  const err = rx.blocks ? ((state.cardioForm.blocks || []).map((block) => cardioFormError(block.sport, block)).find(Boolean) || "") : cardioFormError(rx.sport, state.cardioForm);
+  if (err) { say(err); return; }
   let body;
   if (rx.blocks) {
-    body = { action: "cardio", sport: "brick", planned_key: rx.key, session_id: state.session && state.session.id, log_date: localToday(), notes: note, blocks: (state.cardioForm.blocks || []).map((block) => ({ sport: block.sport, duration_sec: Math.round((Number(block.minutes) || 0) * 60), distance_mi: block.sport === "swim" ? null : (block.distance_mi || null), distance_yd: block.sport === "swim" ? (block.distance_yd || null) : null, avg_hr: block.avg_hr || null, rpe: block.rpe || null })) };
+    body = { action: "cardio", sport: "brick", planned_key: rx.key, session_id: state.session && state.session.id, log_date: localToday(), notes: note, blocks: (state.cardioForm.blocks || []).map((block) => cardioMetricBody(block.sport, block)) };
   } else {
-    const f = state.cardioForm;
-    body = { action: "cardio", sport: rx.sport, planned_key: rx.key, session_id: state.session && state.session.id, log_date: localToday(), notes: note, duration_sec: Math.round((Number(f.minutes) || 0) * 60), distance_mi: rx.sport === "swim" ? null : (f.distance_mi || null), distance_yd: rx.sport === "swim" ? (f.distance_yd || null) : null, avg_power: f.avg_power || null, avg_hr: f.avg_hr || null, rpe: f.rpe || null };
+    body = { action: "cardio", planned_key: rx.key, session_id: state.session && state.session.id, log_date: localToday(), notes: note, ...cardioMetricBody(rx.sport, state.cardioForm) };
   }
   say("Saving");
   try {
@@ -2963,8 +3258,11 @@ function wire() {
   document.querySelectorAll("[data-tune]").forEach((b) => b.onclick = () => tuneRx(b));
   document.querySelectorAll("[data-crpe]").forEach((b) => b.onclick = () => {
     const card = b.closest("[data-block]");
-    const index = card ? Number(card.dataset.block) : 0;
-    const bucket = state.cardioForm.blocks ? state.cardioForm.blocks[index] : state.cardioForm;
+    if (!card) return;
+    const index = Number(card.dataset.block) || 0;
+    const host = b.closest("#dBody") ? state.cardioEdit : state.cardioForm;
+    const bucket = host && host.blocks ? host.blocks[index] : host;
+    if (!bucket) return;
     bucket.rpe = Number(b.dataset.crpe);
     card.querySelectorAll("[data-crpe]").forEach((x) => x.classList.toggle("on", x === b));
   });
@@ -3415,6 +3713,26 @@ function bootShot(name) {
     state.focusAt = 1;
     applyFocus();
     show("sWork");
+    return;
+  }
+  if (name === "hrpad") {
+    bootShot("bike");
+    const hr = document.querySelector("[data-cfig='avg_hr']");
+    if (hr) openCardioPad(hr);
+    return;
+  }
+  if (name === "cardiolog") {
+    state.block = null;
+    state.cardioEdit = formFromCardioLog({ id: 4, sport: "bike", log_date: "2026-12-04", duration_sec: 70 * 60, distance_mi: 18.25, avg_power: 168, avg_hr: 138, rpe: 4, notes: "Trainer." });
+    $("dMeta").textContent = "2026-12-04 · Bike";
+    $("dTitle").textContent = "Bike";
+    $("dReadout").innerHTML = "";
+    $("dBody").innerHTML = cardioEditHtml(state.cardioEdit);
+    $("dFood").innerHTML = "";
+    const saveCardio = $("saveCardioEdit");
+    if (saveCardio) saveCardio.onclick = () => saveCardioEdit();
+    wire();
+    show("sDetail");
     return;
   }
   if (name === "f3") {

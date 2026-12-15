@@ -5,7 +5,7 @@ import { suggest } from "../lib/train.js";
 import {
   addDays, mondayOf, isStrengthBenchName, benchUnlockFromSet, benchMilestone, resolvePhase,
   buildPlan, weekOn, dayOn, nextSplitKey, cardioPrescription, progressStrength, historyForWorkout, historyForExercise, movementNames, liftWeekProgress,
-  estimate703, bikeSpeedMps, inferFtp, cleanCardio, cleanF3, trainedDates, weekVolume, recentWeeks, assembleV3,
+  estimate703, bikeSpeedMps, inferFtp, cleanCardio, cleanF3, mergeCardioEdit, trainedDates, weekVolume, recentWeeks, assembleV3,
   flattenCardio, SPLITS, BENCH_GOAL, RACE_DATE, RACE_FTP_FRACTION, T1_SEC, T2_SEC, SWIM_YD, BIKE_MI, RUN_MI,
   V3_MIGRATION, adaptSplit, playbookSwap, laggingRegion,
 } from "../lib/train-v3.js";
@@ -349,6 +349,31 @@ test("cardio input is rejected when the sport or the effort is missing", () => {
   assert.equal(brick.value.blocks.length, 2);
   assert.equal(brick.value.duration_sec, 5100);
   assert.match(cleanCardio({ sport: "bike", avg_hr: 10, duration_sec: 60 }).error, /Heart rate/);
+});
+
+test("editing a cardio log updates the numbers and leaves the row in place", () => {
+  const existing = { id: 4, sport: "bike", log_date: "2026-12-04", session_id: 8, planned_key: "bike_endurance", duration_sec: 3600, distance_mi: 18, avg_power: 168, avg_hr: 138, rpe: 4, notes: "Trainer.", blocks: null };
+  const edited = mergeCardioEdit(existing, { duration_sec: 4200, distance_mi: 18.25, avg_hr: 142, notes: "Trainer, seated." });
+  assert.equal(edited.error, undefined);
+  assert.equal(edited.value.sport, "bike");
+  assert.equal(edited.value.log_date, "2026-12-04");
+  assert.equal(edited.value.session_id, 8);
+  assert.equal(edited.value.planned_key, "bike_endurance");
+  assert.equal(edited.value.duration_sec, 4200);
+  assert.equal(edited.value.distance_mi, 18.25);
+  assert.equal(edited.value.avg_power, 168);
+  assert.equal(edited.value.avg_hr, 142);
+  assert.equal(edited.value.notes, "Trainer, seated.");
+  assert.equal(mergeCardioEdit(existing, { sport: "run", avg_hr: 10, duration_sec: 60 }).error.includes("Heart rate"), true);
+  assert.equal(mergeCardioEdit(existing, { avg_hr: null, distance_mi: 18, duration_sec: 3600 }).value.avg_hr, null);
+  const brick = mergeCardioEdit(
+    { id: 9, sport: "brick", log_date: "2026-12-05", blocks: [{ sport: "bike", duration_sec: 3600, distance_mi: 18 }, { sport: "run", duration_sec: 1200, distance_mi: 3 }] },
+    { blocks: [{ sport: "bike", duration_sec: 3000, distance_mi: 16, avg_hr: 140, avg_power: 170 }, { sport: "run", duration_sec: 900, distance_mi: 2, avg_hr: 150 }] },
+  );
+  assert.equal(brick.value.sport, "brick");
+  assert.equal(brick.value.duration_sec, 3900);
+  assert.equal(brick.value.blocks[0].avg_power, 170);
+  assert.equal(brick.value.blocks[1].avg_hr, 150);
 });
 
 test("baseline cardio feeds the estimate and leaves the bench block alone", () => {

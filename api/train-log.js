@@ -8,7 +8,7 @@
 //   { action:"swap",   session_id, planned_exercise_id, replacement_name|null }  -> { suggestion }
 //   { action:"nutrition", date, calories, protein, carbs, fat }                  -> { nutrition }
 import { json, db, requireUser, ensureSeeded, suggest, historyByExercise, readiness, sessionStats, buildSlotSuggestion, substitutionOptions, normalizeName, replacementKind, cleanMacro, migrationError, saveSetRow, editSetPatch, setGroupQuery, renumberPlan, publicSet, calendarDate, isCalendarDate } from "../lib/train.js";
-import { benchUnlockFromSet, cleanCardio, cleanF3, F3_DAY, splitByKey, workoutDayFor, matchSplit, v3MigrationMessage, adaptSplit, playbookSwap, namesForSplit, progressStrength, historyForExercise } from "../lib/train-v3.js";
+import { benchUnlockFromSet, cleanCardio, cleanF3, mergeCardioEdit, F3_DAY, splitByKey, workoutDayFor, matchSplit, v3MigrationMessage, adaptSplit, playbookSwap, namesForSplit, progressStrength, historyForExercise } from "../lib/train-v3.js";
 import { PERSONA, VOICE } from "../lib/coach-kb.js";
 
 export default async function handler(req, res) {
@@ -23,6 +23,7 @@ export default async function handler(req, res) {
 
     if (b.action === "phase") return await savePhase(res, uid, b);
     if (b.action === "goal703") return await saveGoal703(res, uid, b);
+    if (b.action === "edit-cardio") return await editCardio(res, uid, b);
     if (b.action === "cardio") return await saveCardio(res, uid, b);
     if (b.action === "f3") return await saveF3(res, uid, b);
 
@@ -384,6 +385,42 @@ async function saveF3(res, uid, b) {
     }
     const msg = v3MigrationMessage(e);
     if (msg) return json(res, 400, { error: "F3 logging needs the latest database update. Existing workouts stay as they are." });
+    throw e;
+  }
+}
+
+async function editCardio(res, uid, b) {
+  const id = Number(b.id);
+  if (!Number.isInteger(id) || id <= 0) return json(res, 400, { error: "Missing cardio log." });
+  let existing;
+  try {
+    existing = (await db(`cardio_logs?id=eq.${id}&user_id=eq.${uid}&select=*`))[0];
+  } catch (e) {
+    const msg = v3MigrationMessage(e);
+    if (msg) return json(res, 400, { error: msg });
+    throw e;
+  }
+  if (!existing) return json(res, 404, { error: "That cardio log is not yours." });
+  const merged = mergeCardioEdit(existing, b);
+  if (merged.error) return json(res, 400, { error: merged.error });
+  const value = merged.value;
+  const patch = {
+    duration_sec: value.duration_sec,
+    distance_mi: value.distance_mi,
+    distance_yd: value.distance_yd,
+    avg_power: value.avg_power,
+    avg_hr: value.avg_hr,
+    rpe: value.rpe,
+    notes: value.notes,
+    blocks: value.blocks,
+    updated_at: new Date().toISOString(),
+  };
+  try {
+    const saved = await db(`cardio_logs?id=eq.${id}&user_id=eq.${uid}`, { method: "PATCH", body: patch, prefer: "return=representation" });
+    return json(res, 200, { ok: true, log: saved?.[0] || null });
+  } catch (e) {
+    const msg = v3MigrationMessage(e);
+    if (msg) return json(res, 400, { error: msg });
     throw e;
   }
 }
