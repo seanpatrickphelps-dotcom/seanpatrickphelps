@@ -214,7 +214,7 @@ async function loadV3(uid, all, sets, profile, bodyLb, sessions, today) {
   let cardio = [];
   let migrationReady = true;
   try {
-    cardio = await db(`cardio_logs?user_id=eq.${uid}&select=log_date,sport,distance_yd,distance_mi,duration_sec,avg_power,avg_hr,rpe,blocks&order=log_date.desc&limit=500`) || [];
+    cardio = await db(`cardio_logs?user_id=eq.${uid}&select=id,log_date,sport,distance_yd,distance_mi,duration_sec,avg_power,avg_hr,rpe,blocks&order=log_date.desc,id.desc&limit=500`) || [];
   } catch (e) {
     if (!schemaMissing(e)) throw e;
     migrationReady = false;
