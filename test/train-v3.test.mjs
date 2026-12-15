@@ -5,8 +5,8 @@ import { suggest } from "../lib/train.js";
 import {
   addDays, mondayOf, isStrengthBenchName, benchUnlockFromSet, benchMilestone, resolvePhase,
   buildPlan, weekOn, dayOn, nextSplitKey, cardioPrescription, progressStrength, historyForWorkout, historyForExercise, movementNames, liftWeekProgress,
-  estimate703, bikeSpeedMps, inferFtp, cleanCardio, cleanF3, mergeCardioEdit, trainedDates, weekVolume, recentWeeks, assembleV3,
-  flattenCardio, SPLITS, BENCH_GOAL, RACE_DATE, RACE_FTP_FRACTION, T1_SEC, T2_SEC, SWIM_YD, BIKE_MI, RUN_MI,
+  estimate703, cleanCardio, cleanF3, mergeCardioEdit, trainedDates, weekVolume, recentWeeks, assembleV3,
+  flattenCardio, SPLITS, BENCH_GOAL, RACE_DATE, T1_SEC, T2_SEC, SWIM_YD, BIKE_MI, RUN_MI,
   V3_MIGRATION, adaptSplit, playbookSwap, laggingRegion,
 } from "../lib/train-v3.js";
 
@@ -272,24 +272,21 @@ test("base and build add weight, peak and taper hold it and may add a rep", () =
 });
 
 test("the 70.3 estimate is the three legs plus seven minutes of transitions", () => {
-  const swims = [{ log_date: "2027-04-01", distance_yd: 2000, duration_sec: 2000 * 1.2 }];
-  const bikes = [{ log_date: "2027-04-02", duration_sec: 20 * 60, avg_power: 250, distance_mi: 8 }];
-  const runs = [{ log_date: "2027-04-03", distance_mi: 4, duration_sec: 4 * 450, rpe: 8 }];
+  const swims = [{ id: 1, log_date: "2027-04-01", distance_yd: 2000, duration_sec: 2000 * 1.2 }];
+  const bikes = [{ id: 2, log_date: "2027-04-02", duration_sec: 20 * 60, avg_power: 250, distance_mi: 8 }];
+  const runs = [{ id: 3, log_date: "2027-04-03", distance_mi: 4, duration_sec: 4 * 450, rpe: 8 }];
   const out = estimate703({ swims, bikes, runs, bodyLb: 210, goalSeconds: 5.5 * 3600, today: "2027-04-10" });
   assert.equal(out.ready, true);
   assert.deepEqual(out.missing, []);
-  const ftp = inferFtp(bikes, null);
-  assert.equal(ftp.source, "20min");
-  assert.equal(ftp.ftp, Math.round(250 * 0.95));
-  const power = ftp.ftp * RACE_FTP_FRACTION;
-  const mph = bikeSpeedMps(power, 210) * 2.2369362921;
-  const swim = (SWIM_YD / 100) * (2000 * 1.2 / 2000 * 100);
-  const bike = (BIKE_MI / mph) * 3600;
-  const run = 450 * 1.12 * RUN_MI;
+  const swim = (SWIM_YD / 2000) * (2000 * 1.2);
+  const bike = (BIKE_MI / 8) * (20 * 60);
+  const run = (RUN_MI / 4) * (4 * 450);
   assert.equal(out.seconds, Math.round(swim + bike + run + T1_SEC + T2_SEC));
   assert.equal(T1_SEC + T2_SEC, 7 * 60);
-  assert.match(out.detail, /Estimate/);
-  assert.match(out.parts.bike.note, /72%/);
+  assert.match(out.detail, /latest swim, bike, or run/);
+  assert.match(out.parts.bike.note, /Apr 2, 2027, 8 mi in 20:00, 24 mph/);
+  assert.match(out.parts.run.note, /Apr 3, 2027/);
+  assert.equal(out.parts.bike.source.date, "2027-04-02");
   assert.equal(out.clock.includes("\u2014"), false);
   assert.ok(out.delta_label.length > 0);
   const partial = estimate703({ swims, bikes: [], runs: [], bodyLb: 210, today: "2027-04-10" });
@@ -297,12 +294,48 @@ test("the 70.3 estimate is the three legs plus seven minutes of transitions", ()
   assert.equal(partial.seconds, null);
   assert.ok(partial.missing.includes("bike"));
   assert.ok(partial.missing.includes("run"));
-  const fromSpeed = estimate703({
-    swims, runs, bodyLb: null, today: "2027-04-10",
-    bikes: [{ log_date: "2027-04-02", distance_mi: 30, duration_sec: 1.5 * 3600 }],
+});
+
+test("the latest qualifying session replaces an older one", () => {
+  const out = estimate703({
+    today: "2026-12-15",
+    swims: [{ id: 9, log_date: "2025-03-16", distance_yd: 2292, duration_sec: 58 * 60 + 19, avg_hr: 159 }],
+    bikes: [{ id: 3, log_date: "2026-12-15", distance_mi: 14, duration_sec: 3600, avg_power: 107, avg_hr: 138 }],
+    runs: [
+      { id: 2, log_date: "2026-12-09", duration_sec: 0, notes: "Ruck around Meadowbrook" },
+      { id: 1, log_date: "2026-12-09", distance_mi: 3.1, duration_sec: 3180, avg_hr: 104 },
+      { id: 8, log_date: "2026-12-01", distance_mi: 6, duration_sec: 3600 },
+    ],
   });
-  assert.equal(fromSpeed.ready, true);
-  assert.match(fromSpeed.parts.bike.note, /long rides/);
+  const swim = (SWIM_YD / 2292) * (58 * 60 + 19);
+  const bike = (BIKE_MI / 14) * 3600;
+  const run = (RUN_MI / 3.1) * 3180;
+  assert.equal(out.ready, true);
+  assert.equal(out.parts.swim.seconds, Math.round(swim));
+  assert.equal(out.parts.bike.seconds, Math.round(bike));
+  assert.equal(out.parts.run.seconds, Math.round(run));
+  assert.equal(out.seconds, Math.round(swim + bike + run + T1_SEC + T2_SEC));
+  assert.equal(out.parts.swim.source.date, "2025-03-16");
+  assert.equal(out.parts.swim.source.distance_yd, 2292);
+  assert.equal(out.parts.swim.source.duration_sec, 3499);
+  assert.match(out.parts.swim.note, /Mar 16, 2025, 2,292 yd in 58:19/);
+  assert.match(out.parts.swim.note, /older than 8 weeks/);
+  assert.equal(out.parts.bike.source.id, 3);
+  assert.match(out.parts.bike.note, /Dec 15, 2026, 14 mi in 1:00:00, 14 mph/);
+  assert.equal(out.parts.run.source.id, 1);
+  assert.match(out.parts.run.note, /Dec 9, 2026, 3.1 mi in 53:00/);
+  assert.equal(out.stale, true);
+  const replaced = estimate703({
+    today: "2026-12-16",
+    swims: [{ id: 9, log_date: "2025-03-16", distance_yd: 2292, duration_sec: 3499 }],
+    bikes: [{ id: 3, log_date: "2026-12-15", distance_mi: 14, duration_sec: 3600 }],
+    runs: [
+      { id: 1, log_date: "2026-12-09", distance_mi: 3.1, duration_sec: 3180 },
+      { id: 10, log_date: "2026-12-16", distance_mi: 5, duration_sec: 2700 },
+    ],
+  });
+  assert.equal(replaced.parts.run.source.id, 10);
+  assert.equal(replaced.parts.run.seconds, Math.round((RUN_MI / 5) * 2700));
 });
 
 test("a brick counts toward bike and run, and weeks start on Monday", () => {

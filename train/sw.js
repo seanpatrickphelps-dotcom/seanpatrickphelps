@@ -1,5 +1,5 @@
-// train-v41: tap a cardio number to type it, the same way a lift opens.
-const VERSION = "train-v41";
+// train-v42: the 70.3 estimate follows the latest swim, bike, and run.
+const VERSION = "train-v42";
 const SHELL = ["/train/index.html", "/train/fonts/Geist-Variable.woff2", "/train/manifest.json", "/train/icon-192.png", "/train/icon-512.png"];
 
 self.addEventListener("install", (e) => {
