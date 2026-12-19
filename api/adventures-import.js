@@ -1,0 +1,70 @@
+// POST /api/adventures-import
+//   { action: "preview", filename, content_base64 } -> { format, pins }
+//   { action: "import", pins, status, trip_id? }    -> created or attached places
+import { cleanStatus, cleanTripType, json, migrationMessage, readBody } from "../lib/adventures.js";
+import { requireMember } from "../lib/adventures-auth.js";
+import { parseImportFile } from "../lib/adventures-import.js";
+import { store } from "../lib/adventures-store.js";
+
+export const config = { api: { bodyParser: { sizeLimit: "4.5mb" } } };
+
+export default async function handler(req, res) {
+  try {
+    const { member } = await requireMember(req);
+    if (req.method !== "POST") return json(res, 405, { error: "POST only" });
+    const body = readBody(req);
+    if (body.action === "preview" || !body.action) {
+      const parsed = parseImportFile({ filename: body.filename, contentBase64: body.content_base64, text: body.text });
+      return json(res, 200, parsed);
+    }
+    if (body.action === "import") return await importPins(res, member, body);
+    return json(res, 400, { error: "Unknown action." });
+  } catch (err) {
+    return json(res, err.status || 500, { error: migrationMessage(err) });
+  }
+}
+
+async function importPins(res, member, body) {
+  const pins = Array.isArray(body.pins) ? body.pins : [];
+  if (!pins.length) return json(res, 400, { error: "Choose at least one pin to import." });
+  if (body.trip_id) {
+    const trip = await store.tripById(body.trip_id);
+    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const places = [];
+    for (const pin of pins) {
+      const lat = Number(pin.lat), lng = Number(pin.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      places.push(await store.insertPlace({
+        trip_id: trip.id, name: String(pin.name || trip.title).slice(0, 160),
+        lat, lng, note: pin.note || null, source: "google-saved", created_by: member.id,
+      }));
+    }
+    if (trip.lat == null && places[0]) {
+      await store.updateTrip(trip.id, {
+        lat: places[0].lat, lng: places[0].lng,
+        place_name: trip.place_name || places[0].name,
+        updated_at: new Date().toISOString(),
+      });
+    }
+    return json(res, 200, { attached: places.length, trip_id: trip.id, places });
+  }
+  const status = cleanStatus(body.status) || "idea";
+  const trip_type = cleanTripType(body.trip_type) || "all_family";
+  const trips = [];
+  for (const pin of pins) {
+    const lat = Number(pin.lat), lng = Number(pin.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const title = String(pin.name || "Saved place").slice(0, 160);
+    const trip = await store.insertTrip({
+      title, place_name: title, lat, lng, status, trip_type,
+      summary: pin.note || null, values: [], created_by: member.id,
+      updated_at: new Date().toISOString(),
+    });
+    await store.insertPlace({
+      trip_id: trip.id, name: title, lat, lng, note: pin.note || null,
+      source: "google-saved", created_by: member.id,
+    });
+    trips.push(trip);
+  }
+  return json(res, 200, { created: trips.length, trips });
+}

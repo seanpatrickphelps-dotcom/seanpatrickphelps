@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Phelps Adventures</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23F3F1EA'/%3E%3Cpath d='M16 6c-4 0-7 3.1-7 7 0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3-7-7-7z' fill='%23B0542F'/%3E%3Ccircle cx='16' cy='13' r='2.4' fill='%23F3F1EA'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..500&family=Hanken+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/adventures/adventures.css">
+</head>
+<body>
+<section id="loginView">
+  <div class="login-card">
+    <div class="mono">Phelps family</div>
+    <h1>Adventures</h1>
+    <p class="mission">To adventure together.</p>
+    <p class="hint">A private scrapbook and trip map for Sean, Tiffany, Noah, Luca, and Ezra. Sign in with your first name.</p>
+    <div class="family-picks" id="loginNames"></div>
+    <label class="f" for="loginName">Name</label>
+    <input id="loginName" autocomplete="username" placeholder="Sean">
+    <label class="f" for="loginPass">Password</label>
+    <input id="loginPass" type="password" autocomplete="current-password">
+    <button class="btn full" id="loginBtn" type="button">Open the map</button>
+    <p class="err" id="loginErr"></p>
+    <div id="bootstrapBox" class="hidden">
+      <p class="hint">First-time setup: enter the family bootstrap secret, then choose a password for each person.</p>
+      <label class="f" for="bootSecret">Bootstrap secret</label>
+      <input id="bootSecret" type="password" autocomplete="off">
+      <div id="bootFields"></div>
+      <button class="btn full ghost" id="bootBtn" type="button">Save family passwords</button>
+    </div>
+    <button class="btn full ghost hidden" id="showBoot" type="button">Set up family passwords</button>
+  </div>
+</section>
+
+<section id="appView" class="hidden">
+  <header class="top">
+    <div class="top-row">
+      <div class="brand">
+        <div class="mono">Phelps family mission</div>
+        <h1>Adventures</h1>
+        <p class="mission">To adventure together.</p>
+      </div>
+      <div class="who">
+        <span id="whoName"></span>
+        <button class="btn sm ghost" id="logoutBtn" type="button">Sign out</button>
+      </div>
+    </div>
+    <div class="values" id="valueBar"></div>
+  </header>
+  <nav class="tabs" id="tabs">
+    <button data-tab="map" class="on" type="button">Map</button>
+    <button data-tab="scrapbook" type="button">Scrapbook</button>
+    <button data-tab="plan" type="button">Plan</button>
+    <button data-tab="import" type="button">Import</button>
+    <button data-tab="family" type="button">Family</button>
+  </nav>
+  <main>
+    <section class="panel on" id="panel-map">
+      <div class="crew-pills" id="crewPills">
+        <button type="button" data-crew="" class="on">All crews</button>
+        <button type="button" data-crew="all_family">All Family</button>
+        <button type="button" data-crew="couple">Sean &amp; Tiff</button>
+        <button type="button" data-crew="weekend_holiday">Weekend &amp; Holiday</button>
+      </div>
+      <div class="filters">
+        <select id="filterStatus">
+          <option value="">All adventures</option>
+          <option value="past">Past Adventures</option>
+          <option value="upcoming">Upcoming / Planned</option>
+          <option value="idea">Dream / Bucket List</option>
+        </select>
+        <select id="filterYear"><option value="">Any year</option></select>
+        <select id="filterMember"><option value="">Anyone</option></select>
+      </div>
+      <div class="map-wrap"><div id="map"></div></div>
+      <div class="legend">
+        <span><i class="dot past"></i>Past Adventures</span>
+        <span><i class="dot upcoming"></i>Upcoming / Planned</span>
+        <span><i class="dot idea"></i>Dream / Bucket List</span>
+        <span><i class="pin-sample all_family"></i>All Family</span>
+        <span><i class="pin-sample couple"></i>Sean &amp; Tiff</span>
+        <span><i class="pin-sample weekend_holiday"></i>Weekend &amp; Holiday</span>
+      </div>
+    </section>
+    <section class="panel" id="panel-scrapbook">
+      <div class="cards" id="scrapbookCards"></div>
+    </section>
+    <section class="panel" id="panel-plan">
+      <p class="hint">Heart the trips you want most. When a trip is done, graduate it into Past Adventures.</p>
+      <div class="cards" id="planCards"></div>
+    </section>
+    <section class="panel" id="panel-import">
+      <h2 class="serif">Google Saved Maps import</h2>
+      <p class="hint">Drop a .kml, .kmz, Google Takeout .geojson, or .csv file. Preview the pins, then import them as new adventures or attach them to a trip you already have.</p>
+      <input id="importFile" type="file" accept=".kml,.kmz,.geojson,.json,.csv">
+      <div class="row" style="margin-top:10px">
+        <select id="importStatus">
+          <option value="idea">Dream / Bucket List</option>
+          <option value="upcoming">Upcoming / Planned</option>
+          <option value="past">Past Adventures</option>
+        </select>
+        <select id="importType">
+          <option value="all_family">All Family</option>
+          <option value="couple">Sean &amp; Tiff</option>
+          <option value="weekend_holiday">Weekend &amp; Holiday</option>
+        </select>
+        <select id="importTrip"><option value="">Create a trip for each pin</option></select>
+      </div>
+      <div id="importPreview"></div>
+      <button class="btn" id="importBtn" type="button" disabled>Import selected pins</button>
+      <p class="err" id="importErr"></p>
+    </section>
+    <section class="panel" id="panel-family">
+      <h2 class="serif">Family</h2>
+      <p class="hint" id="familyHint">Everyone can add memories. Sean and Tiffany can manage passwords.</p>
+      <div id="familyList"></div>
+    </section>
+  </main>
+  <button class="fab" id="addBtn" type="button" aria-label="Add adventure">+</button>
+</section>
+
+<div class="backdrop" id="backdrop"></div>
+<aside class="drawer" id="drawer"></aside>
+
+<div class="modal" id="editModal">
+  <form class="sheet" id="editForm">
+    <h2 id="editTitle">New adventure</h2>
+    <label class="f">Title</label>
+    <input name="title" required>
+    <label class="f">Place</label>
+    <div class="row">
+      <input class="grow" name="place_name" id="placeName" placeholder="Search or type a place">
+      <button class="btn sm ghost" id="searchPlace" type="button">Search</button>
+    </div>
+    <div id="placeResults"></div>
+    <div class="grid2">
+      <div><label class="f">Latitude</label><input name="lat" id="latInput" inputmode="decimal"></div>
+      <div><label class="f">Longitude</label><input name="lng" id="lngInput" inputmode="decimal"></div>
+    </div>
+    <p class="hint">Or tap the map after saving, then edit to drop a pin. You can also paste coordinates.</p>
+    <div class="grid2">
+      <div>
+        <label class="f">Status</label>
+        <select name="status">
+          <option value="past">Past Adventures</option>
+          <option value="upcoming">Upcoming / Planned</option>
+          <option value="idea">Dream / Bucket List</option>
+        </select>
+      </div>
+      <div>
+        <label class="f">Who's going</label>
+        <select name="trip_type">
+          <option value="all_family">All Family</option>
+          <option value="couple">Sean &amp; Tiff</option>
+          <option value="weekend_holiday">Weekend &amp; Holiday</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid2">
+      <div>
+        <label class="f">Target year</label>
+        <input name="target_year" inputmode="numeric">
+      </div>
+      <div>
+        <label class="f">Target season</label>
+        <input name="target_season" placeholder="Summer, spring break…">
+      </div>
+    </div>
+    <div class="grid2">
+      <div><label class="f">Start date</label><input name="start_date" type="date"></div>
+      <div><label class="f">End date</label><input name="end_date" type="date"></div>
+    </div>
+    <label class="f">P.H.E.L.P.S. values</label>
+    <div class="value-picks" id="editValues"></div>
+    <label class="f">Summary</label>
+    <textarea name="summary"></textarea>
+    <label class="f">Highlights</label>
+    <textarea name="highlights"></textarea>
+    <label class="f">Itinerary doc link</label>
+    <input name="itinerary_doc_url" placeholder="https://docs.google.com/…">
+    <p class="err" id="editErr"></p>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" type="submit">Save adventure</button>
+      <button class="btn ghost" id="cancelEdit" type="button">Cancel</button>
+    </div>
+  </form>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/adventures/adventures.js"></script>
+</body>
+</html>
