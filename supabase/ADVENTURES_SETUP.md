@@ -10,11 +10,16 @@ In the Supabase SQL editor for **accountability**, run:
 
 `supabase/migrations/20261219_adventures.sql`
 
+Then run the additive stop-status migration:
+
+`supabase/migrations/20261219_adventures_place_status.sql`
+
 That file:
 
 - Creates `adventures_*` tables
 - Seeds Sean, Tiffany, Noah, Luca, and Ezra with **no passwords**
 - Adds `trip_type` on each adventure: `all_family` (default), `couple` (Sean & Tiff), or `weekend_holiday`
+- The second file adds optional `visit_status`, `pin_color`, and `sort_order` on `adventures_places`. The app still works if that file has not been run yet.
 - Creates the private Storage bucket `adventures-photos`
 - Enables RLS and revokes `anon` / `authenticated` table access
 
@@ -70,3 +75,5 @@ Then open `http://127.0.0.1:4173/adventures`. Every family name uses the preview
 ## 4. Google Saved Maps import
 
 In Google Maps / Takeout, export a saved list as KML, KMZ, GeoJSON, or CSV. In Adventures, open **Import**, drop the file, preview the pins, then import them as Past, Upcoming, or Dream trips — or attach them to an existing adventure.
+
+Google My Maps exports keep pin colors and layer names. The preview groups those pins so each color or folder can be imported as Visited, Favorite, Planned, or Skip. Sean can keep one color for places the family might go, then switch a pin's color after they visit.
