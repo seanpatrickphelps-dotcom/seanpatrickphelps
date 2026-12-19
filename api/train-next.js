@@ -2,7 +2,7 @@
 // GET /api/train-next?board=1 -> dashboard and trend scoreboard for every exercise with a goal
 // Header: Authorization: Bearer <access_token>
 import { json, db, requireUser, ensureSeeded, scoreboard, deloadCheck, historyByExercise, readiness, sessionStats, PREHAB, buildSlotSuggestion, migrationError, targetsOf, schemaMissing, calendarDate, weightProgress, profilePatchForSean, shouldSeedWeighIn, seanWeightDefaults, liftingDaysFromSets, summarizeLiftingMonths, physiqueView, substitutionOptions } from "../lib/train.js";
-import { assembleV3, splitByKey, splitByDay, sportByDay, matchSplit, progressStrength, cardioPrescription, dayOn, recentWeeks, addDays, mondayOf, v3MigrationMessage, adaptSplit, playbookSwap, historyForExercise, isF3Session, trainedDates } from "../lib/train-v3.js";
+import { assembleV3, splitByKey, splitByDay, sportByDay, matchSplit, progressStrength, cardioPrescription, dayOn, recentWeeks, addDays, mondayOf, v3MigrationMessage, adaptSplit, playbookSwap, historyForExercise, isF3Session, trainedDates, cardioDates } from "../lib/train-v3.js";
 
 // Consecutive planned sessions finished without missing two in a row (Rule 07: never miss twice).
 function streakOf(sessions) {
@@ -26,14 +26,27 @@ export default async function handler(req, res) {
     if (req.query.history === "1") {
       const today = calendarDate(req.query.on);
       const rows = await loggedSetsSince(uid, "2026-08-31T05:00:00Z");
-      let f3Dates = [];
+      let extraDates = [];
       try {
         const logged = await db(`sessions?user_id=eq.${uid}&modality=eq.f3&finished=eq.true&select=session_date`) || [];
-        f3Dates = logged.map((row) => row.session_date);
+        extraDates.push(...logged.map((row) => row.session_date));
       } catch (e) {
         if (!schemaMissing(e) && !v3MigrationMessage(e)) throw e;
       }
-      const dates = trainedDates(liftingDaysFromSets(rows, today), f3Dates, today);
+      let cardioSessions = [];
+      try {
+        cardioSessions = await db(`sessions?user_id=eq.${uid}&modality=eq.cardio&finished=eq.true&select=session_date,modality,sport,finished`) || [];
+      } catch (e) {
+        if (!schemaMissing(e) && !v3MigrationMessage(e)) throw e;
+      }
+      let cardioLogs = [];
+      try {
+        cardioLogs = await db(`cardio_logs?user_id=eq.${uid}&select=log_date`) || [];
+      } catch (e) {
+        if (!schemaMissing(e) && !v3MigrationMessage(e)) throw e;
+      }
+      extraDates.push(...cardioDates(cardioSessions, cardioLogs));
+      const dates = trainedDates(liftingDaysFromSets(rows, today), extraDates, today);
       const weeks = await volumeWeeks(uid, today);
       return json(res, 200, { today, months: summarizeLiftingMonths({ dates, today }), weeks });
     }
