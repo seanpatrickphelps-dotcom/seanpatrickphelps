@@ -16,6 +16,21 @@
       ]
     },
     {
+      "source": "/adventures/manifest.webmanifest",
+      "headers": [
+        { "key": "Content-Type", "value": "application/manifest+json" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/adventures/sw.js",
+      "headers": [
+        { "key": "Service-Worker-Allowed", "value": "/adventures" },
+        { "key": "Cache-Control", "value": "no-cache" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
       "source": "/api/adventures",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" },

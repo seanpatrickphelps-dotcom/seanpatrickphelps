@@ -1,0 +1,33 @@
+{
+  "id": "/adventures",
+  "name": "Phelps Adventures",
+  "short_name": "Adventures",
+  "description": "Private Phelps family trip map and scrapbook. To adventure together.",
+  "start_url": "/adventures",
+  "scope": "/adventures",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F3F1EA",
+  "theme_color": "#17211F",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "/adventures/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/adventures/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/adventures/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
