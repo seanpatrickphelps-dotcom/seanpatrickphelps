@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { suggest } from "../lib/train.js";
+import { suggest, summarizeLiftingMonths } from "../lib/train.js";
 import {
   addDays, mondayOf, isStrengthBenchName, benchUnlockFromSet, benchMilestone, resolvePhase,
   buildPlan, weekOn, dayOn, nextSplitKey, cardioPrescription, progressStrength, historyForWorkout, historyForExercise, movementNames, liftWeekProgress,
-  estimate703, cleanCardio, cleanF3, mergeCardioEdit, trainedDates, weekVolume, recentWeeks, assembleV3,
+  estimate703, cleanCardio, cleanF3, mergeCardioEdit, trainedDates, cardioDates, weekVolume, recentWeeks, assembleV3,
   flattenCardio, SPLITS, BENCH_GOAL, RACE_DATE, T1_SEC, T2_SEC, SWIM_YD, BIKE_MI, RUN_MI,
   V3_MIGRATION, adaptSplit, playbookSwap, laggingRegion,
 } from "../lib/train-v3.js";
@@ -88,6 +88,48 @@ test("an F3 log is an extra session and still counts as a trained day", () => {
   assert.equal(week.done, 1);
   const days = trainedDates(["2026-12-08"], ["2026-12-07"], "2026-12-08");
   assert.deepEqual(days, ["2026-12-07", "2026-12-08"]);
+});
+
+test("cardio days count in the monthly summary, and a lift plus cardio on the same day counts once", () => {
+  const liftDays = [
+    "2026-12-01", "2026-12-02", "2026-12-04", "2026-12-05", "2026-12-06",
+    "2026-12-07", "2026-12-10", "2026-12-11", "2026-12-13", "2026-12-14",
+    "2026-12-15", "2026-12-17", "2026-12-19",
+  ];
+  const extra = cardioDates([
+    { finished: true, session_date: "2026-12-09", modality: "cardio", sport: "run" },
+    { finished: true, session_date: "2026-12-15", modality: "cardio", sport: "bike" },
+    { finished: true, session_date: "2026-12-18", modality: "cardio", sport: "run" },
+    { finished: false, session_date: "2026-12-16", modality: "cardio", sport: "swim" },
+    { finished: true, session_date: "2026-12-08", modality: "f3" },
+  ], [
+    { log_date: "2026-12-09", sport: "run" },
+    { log_date: "2026-12-15", sport: "bike" },
+    { log_date: "2026-12-18", sport: "run" },
+  ]);
+  extra.push("2026-12-08");
+  const dates = trainedDates(liftDays, extra, "2026-12-19");
+  assert.equal(dates.includes("2026-12-09"), true);
+  assert.equal(dates.includes("2026-12-18"), true);
+  assert.equal(dates.includes("2026-12-16"), false);
+  assert.equal(dates.filter((day) => day === "2026-12-15").length, 1);
+  assert.equal(dates.length, 16);
+  const months = summarizeLiftingMonths({ dates, today: "2026-12-19" });
+  const december = months.find((row) => row.month === "2026-12");
+  assert.equal(december.lifted, 16);
+  assert.equal(december.daysInMonth, 31);
+  const week = liftWeekProgress([
+    { finished: true, session_date: "2026-12-15", modality: "lift", workout_day: 13, split_key: "pull_a" },
+    { finished: true, session_date: "2026-12-15", modality: "cardio", workout_day: 22, sport: "bike" },
+    { finished: true, session_date: "2026-12-18", modality: "cardio", workout_day: 23, sport: "run" },
+    { finished: true, session_date: "2026-12-19", modality: "lift", workout_day: 11, split_key: "push_a" },
+  ], "2026-12-19");
+  assert.equal(week.goal, 3);
+  assert.equal(week.done, 2);
+  const api = readFileSync(new URL("../api/train-next.js", import.meta.url), "utf8");
+  assert.match(api, /modality=eq\.cardio&finished=eq\.true/);
+  assert.match(api, /cardio_logs\?user_id=eq\.\$\{uid\}&select=log_date/);
+  assert.match(api, /cardioDates\(cardioSessions, cardioLogs\)/);
 });
 
 test("dates stay on the calendar, and the race week starts on Monday", () => {
