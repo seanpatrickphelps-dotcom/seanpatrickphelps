@@ -1,7 +1,10 @@
 // POST /api/adventures-import
 //   { action: "preview", filename, content_base64 } -> { format, pins }
 //   { action: "import", pins, status, trip_id? }    -> created or attached places
-import { cleanStatus, cleanTripType, json, migrationMessage, readBody } from "../lib/adventures.js";
+import {
+  cleanPinColor, cleanStatus, cleanTripType, cleanVisitStatus, defaultVisitStatus,
+  json, migrationMessage, readBody, visitStatusToTripStatus,
+} from "../lib/adventures.js";
 import { requireMember } from "../lib/adventures-auth.js";
 import { parseImportFile } from "../lib/adventures-import.js";
 import { store } from "../lib/adventures-store.js";
@@ -34,9 +37,12 @@ async function importPins(res, member, body) {
     for (const pin of pins) {
       const lat = Number(pin.lat), lng = Number(pin.lng);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      const visit_status = cleanVisitStatus(pin.visit_status) || defaultVisitStatus(trip.status);
       places.push(await store.insertPlace({
         trip_id: trip.id, name: String(pin.name || trip.title).slice(0, 160),
         lat, lng, note: pin.note || null, source: "google-saved", created_by: member.id,
+        visit_status, pin_color: cleanPinColor(pin.color || pin.pin_color),
+        sort_order: places.length + 1,
       }));
     }
     if (trip.lat == null && places[0]) {
@@ -48,13 +54,15 @@ async function importPins(res, member, body) {
     }
     return json(res, 200, { attached: places.length, trip_id: trip.id, places });
   }
-  const status = cleanStatus(body.status) || "idea";
+  const fallbackStatus = cleanStatus(body.status) || "idea";
   const trip_type = cleanTripType(body.trip_type) || "all_family";
   const trips = [];
   for (const pin of pins) {
     const lat = Number(pin.lat), lng = Number(pin.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
     const title = String(pin.name || "Saved place").slice(0, 160);
+    const visit_status = cleanVisitStatus(pin.visit_status) || defaultVisitStatus(fallbackStatus);
+    const status = pin.visit_status ? visitStatusToTripStatus(visit_status, fallbackStatus) : fallbackStatus;
     const trip = await store.insertTrip({
       title, place_name: title, lat, lng, status, trip_type,
       summary: pin.note || null, values: [], created_by: member.id,
@@ -63,6 +71,7 @@ async function importPins(res, member, body) {
     await store.insertPlace({
       trip_id: trip.id, name: title, lat, lng, note: pin.note || null,
       source: "google-saved", created_by: member.id,
+      visit_status, pin_color: cleanPinColor(pin.color || pin.pin_color), sort_order: 1,
     });
     trips.push(trip);
   }

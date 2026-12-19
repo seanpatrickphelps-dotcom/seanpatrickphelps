@@ -61,11 +61,25 @@
   </nav>
   <main>
     <section class="panel on" id="panel-map">
+      <div class="crew-pills" id="mapModes">
+        <button type="button" data-mode="trips" class="on">Trips</button>
+        <button type="button" data-mode="pins">All Pins</button>
+        <button type="button" data-mode="parks">National Parks</button>
+      </div>
       <div class="crew-pills" id="crewPills">
         <button type="button" data-crew="" class="on">All crews</button>
         <button type="button" data-crew="all_family">All Family</button>
         <button type="button" data-crew="couple">Sean &amp; Tiff</button>
         <button type="button" data-crew="weekend_holiday">Weekend &amp; Holiday</button>
+      </div>
+      <div class="crew-pills hidden" id="pinFilters">
+        <button type="button" data-pin-status="visited" class="on">Visited</button>
+        <button type="button" data-pin-status="favorite" class="on">Favorite</button>
+        <button type="button" data-pin-status="planned" class="on">Want to Go</button>
+      </div>
+      <div class="park-banner hidden" id="parkBanner">
+        <b id="parkCount">0 / 63 National Parks</b>
+        <span class="hint">Matched from trip names and stop pins, like the family wall map.</span>
       </div>
       <div class="filters">
         <select id="filterStatus">
@@ -77,8 +91,14 @@
         <select id="filterYear"><option value="">Any year</option></select>
         <select id="filterMember"><option value="">Anyone</option></select>
       </div>
-      <div class="map-wrap"><div id="map"></div></div>
-      <div class="legend">
+      <div class="map-wrap">
+        <div id="map"></div>
+        <div class="map-actions">
+          <button class="btn sm map-reset hidden" id="resetMap" type="button">Back to all trips</button>
+          <button class="btn sm ghost hidden" id="openExpandedTrip" type="button">Open adventure</button>
+        </div>
+      </div>
+      <div class="legend" id="mapLegend">
         <span><i class="dot past"></i>Past Adventures</span>
         <span><i class="dot upcoming"></i>Upcoming / Planned</span>
         <span><i class="dot idea"></i>Dream / Bucket List</span>
@@ -86,6 +106,8 @@
         <span><i class="pin-sample couple"></i>Sean &amp; Tiff</span>
         <span><i class="pin-sample weekend_holiday"></i>Weekend &amp; Holiday</span>
       </div>
+      <div class="trip-list" id="tripList"></div>
+      <div class="park-list hidden" id="parkList"></div>
     </section>
     <section class="panel" id="panel-scrapbook">
       <div class="cards" id="scrapbookCards"></div>
@@ -96,7 +118,7 @@
     </section>
     <section class="panel" id="panel-import">
       <h2 class="serif">Google Saved Maps import</h2>
-      <p class="hint">Drop a .kml, .kmz, Google Takeout .geojson, or .csv file. Preview the pins, then import them as new adventures or attach them to a trip you already have.</p>
+      <p class="hint">Drop a .kml, .kmz, Google Takeout .geojson, or .csv file. Google My Maps pin colors and layers are grouped so you can mark each group Visited, Favorite, Planned, or Skip.</p>
       <input id="importFile" type="file" accept=".kml,.kmz,.geojson,.json,.csv">
       <div class="row" style="margin-top:10px">
         <select id="importStatus">

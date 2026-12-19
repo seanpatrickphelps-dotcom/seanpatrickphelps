@@ -3,11 +3,13 @@
 // GET  /api/adventures?geocode=        -> place search (auth required)
 // POST /api/adventures                 -> { action, ... }
 import {
-  canEditEntry, cleanDate, cleanText, cleanTripType, cleanUrl, inferLinkKind, isAdmin, json,
-  LINK_KINDS, migrationMessage, publicMember, readBody, tripPatch, tripYear,
+  canEditEntry, cleanDate, cleanText, cleanTripType, cleanUrl, decoratePlace, defaultVisitStatus,
+  inferLinkKind, isAdmin, json, LINK_KINDS, migrationMessage, placePatch, publicMember, readBody,
+  sortPlaces, tripPatch, tripYear,
 } from "../lib/adventures.js";
 import { requireMember } from "../lib/adventures-auth.js";
 import { store } from "../lib/adventures-store.js";
+import { matchNationalParks } from "../lib/national-parks.js";
 
 export default async function handler(req, res) {
   try {
@@ -31,12 +33,18 @@ async function getAdventures(req, res, member) {
     return json(res, 200, { trip: decorateTrip(trip, related, byId, member), members: members.map(publicMember), me: publicMember(member) });
   }
   const trips = (await store.listTrips()).map((trip) => decorateTrip(trip, related, byId, member, { brief: true }));
-  return json(res, 200, { trips, members: members.map(publicMember), me: publicMember(member) });
+  return json(res, 200, {
+    trips,
+    members: members.map(publicMember),
+    me: publicMember(member),
+    national_parks: matchNationalParks(trips),
+  });
 }
 
 function decorateTrip(trip, related, byId, me, { brief = false } = {}) {
   const id = Number(trip.id);
-  const places = related.places.filter((p) => Number(p.trip_id) === id);
+  const places = sortPlaces(related.places.filter((p) => Number(p.trip_id) === id))
+    .map((place, index) => decoratePlace(place, trip, index));
   const memories = related.memories.filter((p) => Number(p.trip_id) === id).map((m) => ({ ...m, author: byId[m.member_id] || null }));
   const days = related.days.filter((p) => Number(p.trip_id) === id).sort((a, b) => a.day_number - b.day_number);
   const photos = related.photos.filter((p) => Number(p.trip_id) === id).map((p) => ({
@@ -79,6 +87,7 @@ async function postAdventures(req, res, member) {
       await store.insertPlace({
         trip_id: trip.id, name: trip.place_name || trip.title, lat: trip.lat, lng: trip.lng,
         note: null, source: "trip", created_by: member.id,
+        visit_status: defaultVisitStatus(trip.status), sort_order: 1,
       });
     }
     return json(res, 200, { trip });
@@ -189,14 +198,36 @@ async function postAdventures(req, res, member) {
   if (action === "place") {
     const trip = await store.tripById(body.trip_id);
     if (!trip) return json(res, 404, { error: "That adventure is not here." });
-    const lat = Number(body.lat), lng = Number(body.lng);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return json(res, 400, { error: "Need a latitude and longitude." });
-    const place = await store.insertPlace({
-      trip_id: trip.id, name: cleanText(body.name, 160) || trip.title, lat, lng,
-      note: cleanText(body.note, 2000), source: cleanText(body.source, 40) || "manual", created_by: member.id,
+    const { patch, error } = placePatch({
+      ...body,
+      name: body.name || trip.title,
+      visit_status: body.visit_status || defaultVisitStatus(trip.status),
+      source: body.source || "manual",
     });
-    if (trip.lat == null) await store.updateTrip(trip.id, { lat, lng, place_name: trip.place_name || place.name, updated_at: new Date().toISOString() });
-    return json(res, 200, { place });
+    if (error) return json(res, 400, { error });
+    const existing = ((await store.related()).places || []).filter((p) => Number(p.trip_id) === Number(trip.id));
+    const place = await store.insertPlace({
+      trip_id: trip.id, ...patch, created_by: member.id,
+      sort_order: patch.sort_order ?? existing.length + 1,
+    });
+    if (trip.lat == null) await store.updateTrip(trip.id, { lat: place.lat, lng: place.lng, place_name: trip.place_name || place.name, updated_at: new Date().toISOString() });
+    return json(res, 200, { place: decoratePlace(place, trip, existing.length) });
+  }
+  if (action === "update-place") {
+    const existing = await store.placeById(body.id);
+    if (!existing) return json(res, 404, { error: "That stop is gone." });
+    const trip = await store.tripById(existing.trip_id);
+    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const { patch, error } = placePatch(body, { partial: true });
+    if (error) return json(res, 400, { error });
+    const place = await store.updatePlace(existing.id, patch);
+    return json(res, 200, { place: decoratePlace(place, trip) });
+  }
+  if (action === "delete-place") {
+    const existing = await store.placeById(body.id);
+    if (!existing) return json(res, 404, { error: "That stop is gone." });
+    await store.deletePlace(existing.id);
+    return json(res, 200, { ok: true });
   }
   return json(res, 400, { error: "Unknown action." });
 }
