@@ -56,6 +56,7 @@ export default async function handler(req, res) {
     const sets = await db(`sets?user_id=eq.${uid}&select=*,sessions(session_date,finished,split_key)&order=logged_at.desc&limit=1500`);
     const hist = historyByExercise(sets.filter((s) => s.sessions?.finished));
     const sessions = await db(`sessions?user_id=eq.${uid}&select=*&order=session_date.desc,id.desc&limit=30`);
+    const unfinished = await db(`sessions?user_id=eq.${uid}&finished=eq.false&select=*&order=id.desc`) || [];
     const profile = await ensureSeanWeight(uid, user.email, (await db(`profiles?user_id=eq.${uid}&select=*`))[0] || null, today);
     const lastBw = sessions.find((s) => s.bodyweight)?.bodyweight ?? profile?.start_bodyweight ?? null;
     const byName = (n) => all.find((e) => e.name === n && !e.is_library);
@@ -78,7 +79,7 @@ export default async function handler(req, res) {
 
     if (board) {
       const cards = all.filter((e) => (e.goal_load || e.goal_reps) && !e.is_library).map((ex) => scoreboard(ex, hist[ex.id] || [], lastBw));
-      const openAny = sessions.find((s) => !s.finished) || null;
+      const openAny = unfinished[0] || sessions.find((s) => !s.finished) || null;
       const nutrition_today = (await optionalFood(`nutrition_logs?user_id=eq.${uid}&log_date=eq.${today}&select=log_date,calories,protein,carbs,fat`))?.[0] || null;
       const meals_today = await optionalFood(`nutrition_meals?user_id=eq.${uid}&log_date=eq.${today}&select=id,log_date,items,calories,protein,carbs,fat,note&order=id`) || [];
       const hydration_today = (await optionalFood(`hydration_logs?user_id=eq.${uid}&log_date=eq.${today}&select=log_date,ounces`))?.[0] || null;
@@ -182,11 +183,11 @@ export default async function handler(req, res) {
     if (split || sport) {
       const bodyLb = lastBw ?? profile?.start_bodyweight ?? null;
       const v3 = await loadV3(uid, all, sets, profile, bodyLb, sessions, today);
-      return json(res, 200, v3Session({ all, sets, hist, sessions, strengthBench, split, sport, on: today, key: req.query.key ? String(req.query.key) : "", v3, profile, query: req.query }));
+      return json(res, 200, await v3Session({ uid, all, sets, hist, sessions: mergeSessions(sessions, unfinished), strengthBench, split, sport, on: today, key: req.query.key ? String(req.query.key) : "", v3, profile, query: req.query }));
     }
 
     const exercises = all.filter((e) => e.workout_day === day && !e.is_library);
-    const open = sessions.find((s) => s.workout_day === day && !s.finished) || null;
+    const open = unfinished.find((s) => s.workout_day === day) || sessions.find((s) => s.workout_day === day && !s.finished) || null;
     const ready = open ? readiness(open.sleep, open.energy, open.soreness) : null;
     let swaps = [];
     if (open) {
@@ -240,7 +241,23 @@ function ringsFrom(query) {
   }
   return rings;
 }
-function v3Session({ all, sets, hist, sessions, strengthBench, split, sport, on, key, v3, profile, query }) {
+function mergeSessions(recent, unfinished) {
+  const seen = new Set((recent || []).map((row) => Number(row.id)));
+  const extra = (unfinished || []).filter((row) => !seen.has(Number(row.id)));
+  return [...extra, ...(recent || [])];
+}
+
+async function cardioLogForSession(uid, sessionId) {
+  if (!sessionId) return null;
+  try {
+    return (await db(`cardio_logs?user_id=eq.${uid}&session_id=eq.${Number(sessionId)}&select=id,log_date,sport,distance_yd,distance_mi,duration_sec,avg_power,avg_hr,rpe,notes,blocks,planned_key&order=id.desc&limit=1`))?.[0] || null;
+  } catch (e) {
+    if (!schemaMissing(e) && !v3MigrationMessage(e)) throw e;
+    return null;
+  }
+}
+
+async function v3Session({ uid, all, sets, hist, sessions, strengthBench, split, sport, on, key, v3, profile, query }) {
   const located = dayOn(v3.plan, on);
   const phase = located?.week?.phase || (v3.phase === "ironman" ? "base" : "base");
   if (split) {
@@ -307,7 +324,8 @@ function v3Session({ all, sets, hist, sessions, strengthBench, split, sport, on,
     date: on,
   });
   const open = sessions.find((s) => !s.finished && s.modality === "cardio" && s.sport === (prescription?.sport || sport)) || null;
-  return { mode: "cardio", sport: prescription?.sport || sport, prescription, open_session: open, phase, v3: { phase: v3.phase, source: v3.source, active: v3.active } };
+  const cardio = open ? await cardioLogForSession(uid, open.id) : null;
+  return { mode: "cardio", sport: prescription?.sport || sport, prescription, open_session: open, cardio, phase, v3: { phase: v3.phase, source: v3.source, active: v3.active } };
 }
 
 async function volumeWeeks(uid, today) {
