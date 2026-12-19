@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /adventures
+Disallow: /api/adventures
 
 Sitemap: https://seanpatrickphelps.com/sitemap.xml

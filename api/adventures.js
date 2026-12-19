@@ -1,0 +1,216 @@
+// GET  /api/adventures                 -> trip list with related counts
+// GET  /api/adventures?id=             -> one adventure with memories, photos, itinerary
+// GET  /api/adventures?geocode=        -> place search (auth required)
+// POST /api/adventures                 -> { action, ... }
+import {
+  canEditEntry, cleanDate, cleanText, cleanTripType, cleanUrl, inferLinkKind, isAdmin, json,
+  LINK_KINDS, migrationMessage, publicMember, readBody, tripPatch, tripYear,
+} from "../lib/adventures.js";
+import { requireMember } from "../lib/adventures-auth.js";
+import { store } from "../lib/adventures-store.js";
+
+export default async function handler(req, res) {
+  try {
+    const { member } = await requireMember(req);
+    if (req.method === "GET") return await getAdventures(req, res, member);
+    if (req.method === "POST") return await postAdventures(req, res, member);
+    return json(res, 405, { error: "GET or POST only" });
+  } catch (err) {
+    return json(res, err.status || 500, { error: migrationMessage(err) });
+  }
+}
+
+async function getAdventures(req, res, member) {
+  if (req.query?.geocode) return geocode(req, res);
+  const related = await store.related();
+  const members = await store.members();
+  const byId = Object.fromEntries(members.map((m) => [m.id, publicMember(m)]));
+  if (req.query?.id) {
+    const trip = await store.tripById(req.query.id);
+    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    return json(res, 200, { trip: decorateTrip(trip, related, byId, member), members: members.map(publicMember), me: publicMember(member) });
+  }
+  const trips = (await store.listTrips()).map((trip) => decorateTrip(trip, related, byId, member, { brief: true }));
+  return json(res, 200, { trips, members: members.map(publicMember), me: publicMember(member) });
+}
+
+function decorateTrip(trip, related, byId, me, { brief = false } = {}) {
+  const id = Number(trip.id);
+  const places = related.places.filter((p) => Number(p.trip_id) === id);
+  const memories = related.memories.filter((p) => Number(p.trip_id) === id).map((m) => ({ ...m, author: byId[m.member_id] || null }));
+  const days = related.days.filter((p) => Number(p.trip_id) === id).sort((a, b) => a.day_number - b.day_number);
+  const photos = related.photos.filter((p) => Number(p.trip_id) === id).map((p) => ({
+    id: p.id, trip_id: p.trip_id, member_id: p.member_id, caption: p.caption, created_at: p.created_at,
+    author: byId[p.member_id] || null, url: `/api/adventures-photo?id=${p.id}`,
+  }));
+  const links = related.links.filter((p) => Number(p.trip_id) === id);
+  const votes = related.votes.filter((p) => Number(p.trip_id) === id);
+  const comments = related.comments.filter((p) => Number(p.trip_id) === id).map((c) => ({ ...c, author: byId[c.member_id] || null }));
+  const contributors = [...new Set([
+    trip.created_by,
+    ...memories.map((m) => m.member_id),
+    ...photos.map((p) => p.member_id),
+  ].filter(Boolean))];
+  const base = {
+    ...trip,
+    trip_type: cleanTripType(trip.trip_type) || "all_family",
+    year: tripYear(trip),
+    vote_count: votes.length,
+    voted: votes.some((v) => Number(v.member_id) === Number(me.id)),
+    voters: votes.map((v) => byId[v.member_id]).filter(Boolean),
+    memory_count: memories.length,
+    photo_count: photos.length,
+    contributors: contributors.map((cid) => byId[cid]).filter(Boolean),
+    created_by_member: byId[trip.created_by] || null,
+    places,
+  };
+  if (brief) return base;
+  return { ...base, memories, days, photos, links, comments };
+}
+
+async function postAdventures(req, res, member) {
+  const body = readBody(req);
+  const action = body.action;
+  if (action === "create") {
+    const { patch, error } = tripPatch(body);
+    if (error) return json(res, 400, { error });
+    const trip = await store.insertTrip({ ...patch, created_by: member.id });
+    if (trip.lat != null && trip.lng != null) {
+      await store.insertPlace({
+        trip_id: trip.id, name: trip.place_name || trip.title, lat: trip.lat, lng: trip.lng,
+        note: null, source: "trip", created_by: member.id,
+      });
+    }
+    return json(res, 200, { trip });
+  }
+  if (action === "update") {
+    const trip = await store.tripById(body.id);
+    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const { patch, error } = tripPatch(body, { partial: true });
+    if (error) return json(res, 400, { error });
+    const saved = await store.updateTrip(trip.id, patch);
+    return json(res, 200, { trip: saved });
+  }
+  if (action === "delete") {
+    const trip = await store.tripById(body.id);
+    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    if (!isAdmin(member) && Number(trip.created_by) !== Number(member.id)) {
+      return json(res, 403, { error: "Only Sean or Tiffany can delete someone else's adventure." });
+    }
+    await store.deleteTrip(trip.id);
+    return json(res, 200, { ok: true });
+  }
+  if (action === "graduate") {
+    const trip = await store.tripById(body.id);
+    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const saved = await store.updateTrip(trip.id, {
+      status: "past",
+      start_date: cleanDate(body.start_date) || trip.start_date,
+      end_date: cleanDate(body.end_date) || trip.end_date,
+      updated_at: new Date().toISOString(),
+    });
+    return json(res, 200, { trip: saved });
+  }
+  if (action === "memory") {
+    const trip = await store.tripById(body.trip_id);
+    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const text = cleanText(body.body, 4000);
+    if (!text) return json(res, 400, { error: "Write a memory first." });
+    if (body.id) {
+      const existing = await store.memoryById(body.id);
+      if (!existing) return json(res, 404, { error: "That memory is gone." });
+      if (!canEditEntry(member, existing.member_id)) return json(res, 403, { error: "You can edit your own memories." });
+      return json(res, 200, { memory: await store.updateMemory(existing.id, { body: text }) });
+    }
+    const memory = await store.insertMemory({ trip_id: trip.id, member_id: member.id, body: text });
+    return json(res, 200, { memory });
+  }
+  if (action === "delete-memory") {
+    const existing = await store.memoryById(body.id);
+    if (!existing) return json(res, 404, { error: "That memory is gone." });
+    if (!canEditEntry(member, existing.member_id)) return json(res, 403, { error: "You can delete your own memories." });
+    await store.deleteMemory(existing.id);
+    return json(res, 200, { ok: true });
+  }
+  if (action === "day") {
+    const trip = await store.tripById(body.trip_id);
+    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const day_number = Number(body.day_number);
+    if (!Number.isInteger(day_number) || day_number < 1 || day_number > 60) return json(res, 400, { error: "Day number must be 1 to 60." });
+    const day = await store.upsertDay({
+      trip_id: trip.id, day_number, day_date: cleanDate(body.day_date),
+      title: cleanText(body.title, 160), notes: cleanText(body.notes, 4000),
+    });
+    return json(res, 200, { day });
+  }
+  if (action === "delete-day") {
+    await store.deleteDay(body.id);
+    return json(res, 200, { ok: true });
+  }
+  if (action === "link") {
+    const trip = await store.tripById(body.trip_id);
+    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const url = cleanUrl(body.url);
+    if (!url) return json(res, 400, { error: "Paste a full http(s) link." });
+    const kind = LINK_KINDS.includes(body.kind) ? body.kind : inferLinkKind(url);
+    const link = await store.insertLink({
+      trip_id: trip.id, member_id: member.id, kind, url, title: cleanText(body.title, 160),
+    });
+    return json(res, 200, { link });
+  }
+  if (action === "delete-link") {
+    const link = await store.linkById(body.id);
+    if (!link) return json(res, 404, { error: "That link is gone." });
+    if (!canEditEntry(member, link.member_id)) return json(res, 403, { error: "You can remove your own links." });
+    await store.deleteLink(link.id);
+    return json(res, 200, { ok: true });
+  }
+  if (action === "vote") {
+    const trip = await store.tripById(body.trip_id);
+    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const result = await store.toggleVote(trip.id, member.id);
+    return json(res, 200, result);
+  }
+  if (action === "comment") {
+    const trip = await store.tripById(body.trip_id);
+    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const text = cleanText(body.body, 2000);
+    if (!text) return json(res, 400, { error: "Write a comment first." });
+    const comment = await store.insertComment({ trip_id: trip.id, member_id: member.id, body: text });
+    return json(res, 200, { comment });
+  }
+  if (action === "delete-comment") {
+    const comment = await store.commentById(body.id);
+    if (!comment) return json(res, 404, { error: "That comment is gone." });
+    if (!canEditEntry(member, comment.member_id)) return json(res, 403, { error: "You can delete your own comments." });
+    await store.deleteComment(comment.id);
+    return json(res, 200, { ok: true });
+  }
+  if (action === "place") {
+    const trip = await store.tripById(body.trip_id);
+    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const lat = Number(body.lat), lng = Number(body.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return json(res, 400, { error: "Need a latitude and longitude." });
+    const place = await store.insertPlace({
+      trip_id: trip.id, name: cleanText(body.name, 160) || trip.title, lat, lng,
+      note: cleanText(body.note, 2000), source: cleanText(body.source, 40) || "manual", created_by: member.id,
+    });
+    if (trip.lat == null) await store.updateTrip(trip.id, { lat, lng, place_name: trip.place_name || place.name, updated_at: new Date().toISOString() });
+    return json(res, 200, { place });
+  }
+  return json(res, 400, { error: "Unknown action." });
+}
+
+async function geocode(req, res) {
+  const q = cleanText(req.query.geocode, 200);
+  if (!q) return json(res, 400, { error: "Type a place to search." });
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(q)}`;
+  const r = await fetch(url, { headers: { "User-Agent": "PhelpsAdventures/1.0 (seanpatrickphelps.com/adventures)" } });
+  if (!r.ok) return json(res, 502, { error: "Place search is unavailable right now." });
+  const rows = await r.json();
+  return json(res, 200, {
+    results: (rows || []).map((row) => ({
+      name: row.display_name, lat: Number(row.lat), lng: Number(row.lon),
+    })),
+  });
+}
