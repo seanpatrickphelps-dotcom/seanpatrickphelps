@@ -228,7 +228,7 @@ function renderFamily() {
 
 function ensureMap() {
   if (state.map) return;
-  state.map = L.map("map", { worldCopyJump: true, minZoom: 1 }).setView([20, 0], 2);
+  state.map = L.map("map", { worldCopyJump: true, minZoom: 0 }).setView([20, 0], 2);
   L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
     attribution: "Tiles &copy; Esri",
     maxZoom: 19,
@@ -270,10 +270,16 @@ function renderMap() {
       bounds.push([pin.lat, pin.lng]);
     });
   });
-  if (bounds.length) {
-    state.map.fitBounds(bounds, { padding: [30, 30], maxZoom: 6 });
-    if (state.map.getZoom() < 1) state.map.setZoom(1);
-  }
+  if (bounds.length) fitPins(bounds);
+}
+
+function fitPins(bounds) {
+  const narrow = state.map.getSize().x < 520;
+  const pad = narrow ? 10 : 30;
+  state.map.fitBounds(bounds, { padding: [pad, pad], maxZoom: 6 });
+  const view = state.map.getBounds().pad(-0.04);
+  const clipped = bounds.some(([lat, lng]) => !view.contains([lat, lng]));
+  if (clipped) state.map.setView([18, 12], 0);
 }
 
 async function openTrip(id) {
