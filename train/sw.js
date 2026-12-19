@@ -1,5 +1,5 @@
-// train-v42: the 70.3 estimate follows the latest swim, bike, and run.
-const VERSION = "train-v42";
+// train-v43: a finished workout can be reopened from the session detail view.
+const VERSION = "train-v43";
 const SHELL = ["/train/index.html", "/train/fonts/Geist-Variable.woff2", "/train/manifest.json", "/train/icon-192.png", "/train/icon-512.png"];
 
 self.addEventListener("install", (e) => {

@@ -3,11 +3,12 @@
 //   { action:"set",    session_id, exercise_id, set_number, side, set_kind, load, reps, rir, seconds, pain, assist_load, completed } -> { ok }
 //   { action:"prehab", session_id, prehab_done, pain_before, pain_after }        -> { ok }
 //   { action:"finish", session_id }                                              -> { readout, next }
+//   { action:"reopen", session_id }                                              -> { ok, session }
 //   { action:"goal",   exercise_id, start_load, start_reps, increment, goal_load, goal_reps, goal_date } -> { ok }
 //   { action:"profile", display_name, goal_date, goal_bodyweight, start_bodyweight, target_calories, target_protein, target_carbs, target_fat } -> { ok }
 //   { action:"swap",   session_id, planned_exercise_id, replacement_name|null }  -> { suggestion }
 //   { action:"nutrition", date, calories, protein, carbs, fat }                  -> { nutrition }
-import { json, db, requireUser, ensureSeeded, suggest, historyByExercise, readiness, sessionStats, buildSlotSuggestion, substitutionOptions, normalizeName, replacementKind, cleanMacro, migrationError, saveSetRow, editSetPatch, setGroupQuery, renumberPlan, publicSet, calendarDate, isCalendarDate } from "../lib/train.js";
+import { json, db, requireUser, ensureSeeded, suggest, historyByExercise, readiness, sessionStats, buildSlotSuggestion, substitutionOptions, normalizeName, replacementKind, cleanMacro, migrationError, saveSetRow, editSetPatch, setGroupQuery, renumberPlan, publicSet, calendarDate, isCalendarDate, reopenSessionPatch, blockingOpenSession } from "../lib/train.js";
 import { benchUnlockFromSet, cleanCardio, cleanF3, mergeCardioEdit, F3_DAY, splitByKey, workoutDayFor, matchSplit, v3MigrationMessage, adaptSplit, playbookSwap, namesForSplit, progressStrength, historyForExercise } from "../lib/train-v3.js";
 import { PERSONA, VOICE } from "../lib/coach-kb.js";
 
@@ -117,6 +118,19 @@ export default async function handler(req, res) {
       if (b.pain_after !== undefined) patch.pain_after = b.pain_after;
       await db(`sessions?id=eq.${Number(b.session_id)}`, { method: "PATCH", body: patch, prefer: "return=minimal" });
       return json(res, 200, { ok: true });
+    }
+
+    if (b.action === "reopen") {
+      const sid = Number(b.session_id);
+      if (!Number.isInteger(sid) || sid <= 0) return json(res, 400, { error: "Missing session." });
+      const sess = (await db(`sessions?id=eq.${sid}&user_id=eq.${uid}&select=*`))[0];
+      if (!sess) return json(res, 403, { error: "Not your session." });
+      if (sess.modality === "f3" || sess.sport === "f3") return json(res, 400, { error: "F3 sessions stay logged." });
+      if (!sess.finished) return json(res, 200, { ok: true, session: sess, already_open: true });
+      const open = await db(`sessions?user_id=eq.${uid}&finished=eq.false&select=id,workout_day,split_key,modality,sport,finished&order=id.desc`) || [];
+      if (blockingOpenSession(open, sid)) return json(res, 409, { error: "Finish the open workout first." });
+      await db(`sessions?id=eq.${sid}&user_id=eq.${uid}`, { method: "PATCH", body: reopenSessionPatch(), prefer: "return=minimal" });
+      return json(res, 200, { ok: true, session: { ...sess, ...reopenSessionPatch() } });
     }
 
     if (b.action === "finish") {
@@ -432,7 +446,14 @@ async function saveCardio(res, uid, b) {
   if (!row.log_date) row.log_date = calendarDate(b.log_date);
   if (row.session_id && !(await own(uid, row.session_id))) return json(res, 403, { error: "Not your session." });
   try {
-    const saved = await db("cardio_logs", { method: "POST", body: row });
+    let saved;
+    if (row.session_id) {
+      const existing = await db(`cardio_logs?user_id=eq.${uid}&session_id=eq.${Number(row.session_id)}&select=id&order=id.desc&limit=1`);
+      if (existing?.length) {
+        saved = await db(`cardio_logs?id=eq.${existing[0].id}&user_id=eq.${uid}`, { method: "PATCH", body: row, prefer: "return=representation" });
+      }
+    }
+    if (!saved) saved = await db("cardio_logs", { method: "POST", body: row });
     if (row.session_id) await db(`sessions?id=eq.${Number(row.session_id)}&user_id=eq.${uid}`, { method: "PATCH", body: { finished: true }, prefer: "return=minimal" });
     return json(res, 200, { ok: true, log: saved?.[0] || null });
   } catch (e) {

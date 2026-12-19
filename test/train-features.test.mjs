@@ -10,6 +10,7 @@ import {
   hydrationTarget, ringProgress, saveSetRow, classifySetSaveError, sameSetGroup, renumberPlan, editSetPatch, publicSet, shiftQueuedSets, nextSetDefaults, setGroupQuery,
   liftingGoal, monthSpan, adjacentHistoryMonth, liftingDaysFromSets, summarizeLiftingMonths, paceCopy, historyByExercise,
   recompSpan, pairAvg, latestBodyWeight, physiqueView, goalFatMassLb, requestScanExtract, SCAN_KEY_MESSAGE,
+  reopenSessionPatch, blockingOpenSession, resumeAfterReopen,
 } from "../lib/train.js";
 
 const planned = {
@@ -661,6 +662,32 @@ test("a scan photo prefills a draft and does not save", async () => {
   assert.match(sql, /for insert to authenticated/);
   assert.match(sql, /for update to authenticated/);
   assert.match(sql, /for delete to authenticated/);
+});
+
+test("reopening a finished workout only clears finished and the readout", () => {
+  assert.deepEqual(reopenSessionPatch(), { finished: false, readout: null });
+  assert.equal(blockingOpenSession([{ id: 4, finished: false }, { id: 9, finished: false }], 9)?.id, 4);
+  assert.equal(blockingOpenSession([{ id: 9, finished: false }], 9), null);
+  assert.equal(blockingOpenSession([], 9), null);
+  assert.deepEqual(resumeAfterReopen({ split_key: "push_a", workout_day: 11 }), { kind: "split", key: "push_a" });
+  assert.deepEqual(resumeAfterReopen({ split_key: "pull_a", workout_day: 13 }), { kind: "split", key: "pull_a" });
+  assert.deepEqual(resumeAfterReopen({ split_key: "legs_a", workout_day: 15 }), { kind: "split", key: "legs_a" });
+  assert.deepEqual(resumeAfterReopen({ workout_day: 1 }), { kind: "day", day: 1 });
+  assert.deepEqual(resumeAfterReopen({ modality: "cardio", sport: "bike", workout_day: 22 }), { kind: "cardio", sport: "bike" });
+  assert.deepEqual(resumeAfterReopen({ modality: "f3", workout_day: 31 }), { kind: "home" });
+  const html = readFileSync(new URL("../train/index.html", import.meta.url), "utf8");
+  const log = readFileSync(new URL("../api/train-log.js", import.meta.url), "utf8");
+  assert.match(html, /id="reopenBtn">Reopen workout</);
+  assert.match(html, /action: "reopen"/);
+  assert.match(html, /resumeSplit\(s\.split_key\)/);
+  assert.match(html, /resumeCardio\(s\.sport\)/);
+  assert.match(html, /openDay\(s\.workout_day\)/);
+  assert.match(html, /Finish the open workout first|reopenWorkout/);
+  assert.equal(html.includes("\u2014"), false);
+  assert.match(log, /b\.action === "reopen"/);
+  assert.match(log, /reopenSessionPatch\(\)/);
+  assert.match(log, /Finish the open workout first/);
+  assert.doesNotMatch(log, /action === "reopen"[\s\S]{0,800}sets\?/);
 });
 
 test("food helpers treat zero as logged and reject junk", () => {

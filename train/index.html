@@ -181,6 +181,7 @@ input.n,select.n{font-family:var(--sans);text-align:center;padding:8px 4px;font-
 .cal .legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-family:var(--sans);font-size:8.5px;letter-spacing:.08em;color:var(--slate)}
 .cal .legend i{display:inline-block;width:9px;height:9px;margin-right:4px;vertical-align:-1px}
 .cal .sum{margin-top:10px;font-size:12px;color:var(--slate);border-top:1px solid var(--line);padding-top:8px}
+.det #reopenBtn{margin:12px 0 8px}
 .det .exblock{border-top:1px solid var(--line);padding:10px 0}
 .det .exblock .nm{font-family:var(--sans);font-weight:600;font-size:16px}
 .det .exblock .sets2{font-family:var(--sans);font-size:12px;color:var(--slate);margin-top:4px;line-height:1.5}
@@ -1743,7 +1744,10 @@ async function openSession(sid) {
   $("dMeta").textContent = `${s.session_date} · ${sessionMeta(s)}${s.finished?"":" · unfinished"}`;
   $("dTitle").textContent = sessionTitle(s);
   const bits = [s.bodyweight?`Bodyweight ${s.bodyweight}`:"", s.readiness?`Readiness ${s.readiness.toUpperCase()}`:"", s.deload?"Deload":""].filter(Boolean).join(" · ");
-  $("dReadout").innerHTML = (bits?`<p class="lead">${bits}</p>`:"") + (s.readout?`<div class="readout">${s.readout.replace(/\n/g,"<br>")}</div>`:"");
+  const reopen = s.finished && !isF3(s) ? `<button type="button" class="btn rust" id="reopenBtn">Reopen workout</button>` : "";
+  $("dReadout").innerHTML = (bits?`<p class="lead">${bits}</p>`:"") + (s.readout?`<div class="readout">${s.readout.replace(/\n/g,"<br>")}</div>`:"") + reopen;
+  const reopenBtn = $("reopenBtn");
+  if (reopenBtn) reopenBtn.onclick = () => reopenWorkout(s);
   const f3Line = d.f3 ? [d.f3.duration_min ? `${d.f3.duration_min} min` : "", d.f3.ao ? `AO ${d.f3.ao}` : "", d.f3.q ? `Q ${d.f3.q}` : "", d.f3.rpe ? `RPE ${d.f3.rpe}` : "", d.f3.notes || ""].filter(Boolean).map(esc).join("<br>") : "";
   const setsHtml = d.detail.map(x => {
     const rows = x.sets.map(t => {
@@ -1769,6 +1773,46 @@ async function openSession(sid) {
   show("sDetail"); say("Ready");
 }
 $("detBack").onclick = () => { show("sHome"); window.scrollTo(0,0); loadCal().catch(()=>{}); renderFood(); };
+async function reopenWorkout(s) {
+  if (!s || !s.id) return;
+  const btn = $("reopenBtn");
+  if (btn) btn.disabled = true;
+  say("Reopening");
+  try {
+    const d = await post({ action: "reopen", session_id: s.id });
+    await resumeReopened(d.session || s);
+  } catch (err) {
+    say(err.message || "That workout did not reopen.");
+    if (btn) btn.disabled = false;
+  }
+}
+async function resumeReopened(s) {
+  state.leftSession = false;
+  state.detailSid = null;
+  if (s.split_key) {
+    await resumeSplit(s.split_key);
+    if (!state.session) throw new Error("The workout did not reopen. Try again.");
+    focusWhereLeftOff();
+    return;
+  }
+  if ((s.modality === "cardio" || Number(s.workout_day) >= 21) && s.sport) {
+    await resumeCardio(s.sport);
+    if (!state.session || !state.session.id) throw new Error("The workout did not reopen. Try again.");
+    return;
+  }
+  if (isF3(s)) { show("sHome"); say("Ready"); return; }
+  await openDay(s.workout_day);
+  if (!state.session) throw new Error("The workout did not reopen. Try again.");
+  focusWhereLeftOff();
+}
+function focusWhereLeftOff() {
+  const cards = [...document.querySelectorAll("#exList .ex")];
+  if (!cards.length) return;
+  const next = cards.findIndex((card) => !card.dataset.deck && [...card.querySelectorAll(".set")].some((row) => !row.classList.contains("saved")));
+  if (next >= 0) { state.focusAt = next; applyFocus(); return; }
+  const lastLift = cards.map((card, i) => card.dataset.deck ? -1 : i).filter((i) => i >= 0).at(-1);
+  if (lastLift != null) { state.focusAt = lastLift; applyFocus(); }
+}
 $("dBody").onclick = async (e) => {
   const cardioStep = e.target.closest("[data-cstep]");
   if (cardioStep) { bumpCardio(cardioStep); return; }
@@ -2673,6 +2717,11 @@ async function resumeCardio(sport, key) {
   state.suggestions = [];
   state.prehab = { title: "WARM-UP", joints: [], items: (d.prescription && d.prescription.warm) || [] };
   state.logged = [];
+  state.cardioForm = {};
+  if (d.cardio && d.cardio.id) {
+    const form = formFromCardioLog(d.cardio);
+    state.cardioForm = form.blocks ? { blocks: form.blocks, notes: form.notes || "" } : { ...form };
+  }
   $("v3Start").hidden = true;
   $("startBox").style.display = "none";
   $("wTitle").textContent = d.prescription ? d.prescription.title : capWord(sport);
@@ -2685,7 +2734,16 @@ function renderCardio(p) {
   const rx = p || { sport: "bike", title: "Bike", minutes: 45, detail: "", warm: [], blocks: null, inputs: ["duration"] };
   state.cardioForm = state.cardioForm || {};
   if (rx.blocks) {
-    state.cardioForm.blocks = rx.blocks.map((block) => ({ sport: block.sport, minutes: block.minutes, distance_mi: "", distance_yd: "", avg_hr: "", rpe: "" }));
+    const prev = state.cardioForm.blocks || [];
+    state.cardioForm.blocks = rx.blocks.map((block, i) => ({
+      sport: block.sport,
+      minutes: prev[i] && prev[i].minutes ? prev[i].minutes : block.minutes,
+      distance_mi: prev[i] && prev[i].distance_mi ? prev[i].distance_mi : "",
+      distance_yd: prev[i] && prev[i].distance_yd ? prev[i].distance_yd : "",
+      avg_hr: prev[i] && prev[i].avg_hr ? prev[i].avg_hr : "",
+      avg_power: prev[i] && prev[i].avg_power ? prev[i].avg_power : "",
+      rpe: prev[i] && prev[i].rpe ? prev[i].rpe : "",
+    }));
   } else if (!state.cardioForm.minutes) state.cardioForm.minutes = rx.minutes;
   const warm = state.prehab ? warmCard(state.prehab, state.session || {}) : "";
   const cards = rx.blocks ? rx.blocks.map((block, i) => cardioBlock(block, i, i === rx.blocks.length - 1)).join("") : cardioBlock(rx, 0, true);
@@ -2701,7 +2759,7 @@ function cardioBlock(block, index, last) {
   const dist = sport === "swim" ? stepperHtml("distance_yd", "Yards", form.distance_yd || 0, 25) : stepperHtml("distance_mi", "Miles", form.distance_mi || 0, 0.1);
   const power = sport === "bike" ? stepperHtml("avg_power", "Watts", form.avg_power || 0, 1) : "";
   const base = inPrep() ? "" : `<p class="planline wide">Baseline. This feeds the 70.3 estimate. It does not count as a lifting day, and it does not start prep.</p>`;
-  return `<div class="ex deck" data-deck="cardio" data-block="${index}"><div class="deckcard"><div class="kicker">${esc(capWord(sport))}</div><div class="nm">${esc(block.title || capWord(sport))}</div><p class="planline wide">${block.detail ? esc(block.detail) : (block.minutes ? block.minutes + " min in the plan." : "")}</p>${base}<div class="cardiofields">${stepperHtml("minutes", "Minutes", form.minutes || block.minutes || 0, 1)}${dist}${power}${stepperHtml("avg_hr", "Heart rate", form.avg_hr || 0, 1)}<div class="lbl wide">RPE</div><div class="pills">${[1,2,3,4,5,6,7,8,9,10].map((n) => `<button type="button" data-crpe="${n}" class="${Number(form.rpe) === n ? "on" : ""}">${n}</button>`).join("")}</div><input class="notebox" data-cnote placeholder="Notes" aria-label="Notes">${last ? `<button type="button" class="btn rust" id="logCardio">Log</button>` : ""}</div></div></div>`;
+  return `<div class="ex deck" data-deck="cardio" data-block="${index}"><div class="deckcard"><div class="kicker">${esc(capWord(sport))}</div><div class="nm">${esc(block.title || capWord(sport))}</div><p class="planline wide">${block.detail ? esc(block.detail) : (block.minutes ? block.minutes + " min in the plan." : "")}</p>${base}<div class="cardiofields">${stepperHtml("minutes", "Minutes", form.minutes || block.minutes || 0, 1)}${dist}${power}${stepperHtml("avg_hr", "Heart rate", form.avg_hr || 0, 1)}<div class="lbl wide">RPE</div><div class="pills">${[1,2,3,4,5,6,7,8,9,10].map((n) => `<button type="button" data-crpe="${n}" class="${Number(form.rpe) === n ? "on" : ""}">${n}</button>`).join("")}</div><input class="notebox" data-cnote placeholder="Notes" aria-label="Notes" value="${esc(form.notes || state.cardioForm.notes || "")}">${last ? `<button type="button" class="btn rust" id="logCardio">Log</button>` : ""}</div></div></div>`;
 }
 /* cardio-pad */
 const CARDIO_PAD = {
@@ -3646,7 +3704,7 @@ function bootShot(name) {
   if (name === "summary") {
     $("dMeta").textContent = "2026-12-01 · Workout 1";
     $("dTitle").textContent = "Bench Strength";
-    $("dReadout").innerHTML = `<div class="readout">Bench was the work. The rest of the day was not logged.</div>`;
+    $("dReadout").innerHTML = `<div class="readout">Bench was the work. The rest of the day was not logged.</div><button type="button" class="btn rust" id="reopenBtn">Reopen workout</button>`;
     $("dBody").innerHTML = `<div class="exblock" data-ex="1"><div class="nm">Barbell Bench Press</div><div class="sets2"><button type="button" class="histset">205x5 @2</button> <span>·</span> <button type="button" class="histset">205x4 @2</button></div><div class="exacts"><button type="button" class="swapb removehist">Remove</button></div><div class="histask"><p class="ask">Delete this set?</p><div class="askrow"><button type="button" class="btn ghost">Keep</button><button type="button" class="btn danger">Delete</button></div></div></div>`;
     $("dFood").innerHTML = "";
     show("sDetail");
@@ -3748,6 +3806,7 @@ function bootShot(name) {
     $("dMeta").textContent = "2026-12-04 · Bike";
     $("dTitle").textContent = "Bike";
     $("dReadout").innerHTML = "";
+    $("dReadout").innerHTML = `<button type="button" class="btn rust" id="reopenBtn">Reopen workout</button>`;
     $("dBody").innerHTML = cardioEditHtml(state.cardioEdit);
     $("dFood").innerHTML = "";
     const saveCardio = $("saveCardioEdit");
