@@ -72,6 +72,8 @@ node scripts/adventures-preview.mjs
 
 Then open `http://127.0.0.1:4173/adventures`. Every family name uses the preview password `preview-pass`.
 
+On a phone, `/adventures` is an installable PWA (`Phelps Adventures`). Add it to the home screen from Safari or Chrome. The service worker caches only the static app shell and never caches `/api/adventures*` responses.
+
 ## 4. Google Saved Maps import
 
 In Google Maps / Takeout, export a saved list as KML, KMZ, GeoJSON, or CSV. In Adventures, open **Import**, drop the file, preview the pins, then import them as Past, Upcoming, or Dream trips — or attach them to an existing adventure.

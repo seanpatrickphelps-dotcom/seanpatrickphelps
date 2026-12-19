@@ -22,6 +22,7 @@ const TYPES = {
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".svg": "image/svg+xml",
@@ -88,6 +89,10 @@ const server = createServer(async (req, res) => {
   }
   res.setHeader("Content-Type", TYPES[extname(file)] || "application/octet-stream");
   if (path.startsWith("/adventures")) res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  if (path === "/adventures/sw.js") {
+    res.setHeader("Service-Worker-Allowed", "/adventures");
+    res.setHeader("Cache-Control", "no-cache");
+  }
   res.end(readFileSync(file));
 });
 

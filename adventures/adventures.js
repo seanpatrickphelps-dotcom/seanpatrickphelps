@@ -10,6 +10,7 @@ const FAMILY = ["Sean", "Tiffany", "Noah", "Luca", "Ezra"];
 const STATUS_LABEL = { past: "Past", upcoming: "Upcoming", idea: "Dream" };
 const CREW_LABEL = { all_family: "All Family", couple: "Sean & Tiff", weekend_holiday: "Weekend & Holiday" };
 const VISIT_LABEL = { visited: "Visited", planned: "Want to Go", favorite: "Favorite" };
+const PHONE_QUERY = "(max-width: 767px)";
 
 const state = {
   me: null,
@@ -21,6 +22,9 @@ const state = {
   crew: "",
   mapMode: "trips",
   pinStatus: { visited: true, favorite: true, planned: true },
+  tripStatus: "",
+  tripQuery: "",
+  parkFilter: "all",
   expandedTripId: null,
   trip: null,
   map: null,
@@ -30,9 +34,14 @@ const state = {
   importPins: [],
   importGroups: [],
   editingId: null,
+  peek: null,
+  drawerTab: "stops",
+  addMode: "",
+  addTripId: null,
 };
 
 const $ = (id) => document.getElementById(id);
+const isPhone = () => window.matchMedia(PHONE_QUERY).matches;
 
 async function api(path, opts = {}) {
   const headers = { ...(opts.headers || {}) };
@@ -50,19 +59,23 @@ async function api(path, opts = {}) {
 }
 
 function showLogin(extra = {}) {
+  document.body.classList.remove("app-open");
   $("loginView").classList.remove("hidden");
   $("appView").classList.add("hidden");
-  $("showBoot").classList.toggle("hidden", !extra.bootstrap && !extra.needs_setup);
+  $("showBoot").classList.toggle("hidden", !extra.needs_setup);
 }
 
 function showApp() {
   $("loginView").classList.add("hidden");
   $("appView").classList.remove("hidden");
+  document.body.classList.add("app-open");
   $("whoName").textContent = state.me.display_name;
+  ["phoneWhoTrips", "phoneWhoParks", "phoneWhoAdd"].forEach((id) => { if ($(id)) $(id).textContent = state.me.display_name; });
   state.expandedTripId = null;
   renderValues();
   fillMemberFilter();
   ensureMap();
+  setTab(isPhone() ? "map" : "map");
   refresh();
 }
 
@@ -77,8 +90,13 @@ function renderLoginNames() {
   };
 }
 
+function valueChips() {
+  return VALUES.map((v) => `<button class="chip${state.value === v.key ? " on" : ""}" data-value="${v.key}" type="button"><b>${v.letter}</b>${v.label}</button>`).join("");
+}
+
 function renderValues() {
-  $("valueBar").innerHTML = VALUES.map((v) => `<button class="chip${state.value === v.key ? " on" : ""}" data-value="${v.key}" type="button"><b>${v.letter}</b>${v.label}</button>`).join("");
+  $("valueBar").innerHTML = valueChips();
+  if ($("phoneValueBar")) $("phoneValueBar").innerHTML = valueChips();
   $("editValues").innerHTML = VALUES.map((v) => `<button class="chip" data-value="${v.key}" type="button"><b>${v.letter}</b>${v.label}</button>`).join("");
 }
 
@@ -89,6 +107,7 @@ function fillMemberFilter() {
 async function boot() {
   renderLoginNames();
   renderValues();
+  registerPwa();
   try {
     const data = await api("/api/adventures-auth");
     state.me = data.member;
@@ -97,6 +116,11 @@ async function boot() {
   } catch (err) {
     showLogin(err.data || {});
   }
+}
+
+function registerPwa() {
+  if (!("serviceWorker" in navigator)) return;
+  navigator.serviceWorker.register("/adventures/sw.js", { scope: "/adventures" }).catch(() => {});
 }
 
 $("loginBtn").onclick = async () => {
@@ -128,42 +152,94 @@ $("bootBtn").onclick = async () => {
     $("loginErr").textContent = err.message;
   }
 };
-$("logoutBtn").onclick = async () => {
+
+async function logout() {
   await api("/api/adventures-auth", { method: "POST", body: JSON.stringify({ action: "logout" }) }).catch(() => {});
   state.me = null;
   state.expandedTripId = null;
   closeDrawer();
+  hidePeek();
   showLogin();
-};
+}
+$("logoutBtn").onclick = logout;
+$("phoneLogoutBtn").onclick = logout;
+
+function setTab(tab) {
+  state.tab = tab;
+  [...$("tabs").children].forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  [...$("bottomNav").children].forEach((b) => b.classList.toggle("on", b.dataset.nav === tab || (tab === "import" || tab === "family") && b.dataset.nav === "add"));
+  document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("on", p.id === `panel-${tab}`));
+  if (tab !== "map") hidePeek();
+  if (tab === "map") refreshMapSize();
+  if (tab === "trips") renderMobileTrips();
+  if (tab === "parks") renderMobileParks();
+}
 
 $("tabs").onclick = (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
-  state.tab = btn.dataset.tab;
-  [...$("tabs").children].forEach((b) => b.classList.toggle("on", b === btn));
-  document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("on", p.id === `panel-${state.tab}`));
-  if (state.tab === "map") setTimeout(() => state.map && state.map.invalidateSize(), 50);
+  setTab(btn.dataset.tab);
 };
-$("valueBar").onclick = (e) => {
+$("bottomNav").onclick = (e) => {
+  const btn = e.target.closest("[data-nav]");
+  if (!btn) return;
+  if (btn.dataset.nav === "map") state.mapMode = state.mapMode || "trips";
+  setTab(btn.dataset.nav);
+};
+$("importBack").onclick = () => setTab("add");
+$("familyBack").onclick = () => setTab("add");
+
+function onValueClick(e) {
   const btn = e.target.closest("[data-value]");
   if (!btn) return;
   state.value = state.value === btn.dataset.value ? "" : btn.dataset.value;
   renderValues();
   renderAll();
-};
+}
+$("valueBar").onclick = onValueClick;
+$("phoneValueBar").onclick = onValueClick;
 ["filterStatus", "filterYear", "filterMember"].forEach((id) => { $(id).onchange = renderAll; });
+
+function setCrew(crew) {
+  state.crew = crew;
+  [$("crewPills"), $("tripCrewChips")].forEach((wrap) => {
+    if (!wrap) return;
+    [...wrap.children].forEach((b) => b.classList.toggle("on", (b.dataset.crew || "") === crew));
+  });
+  renderAll();
+}
 $("crewPills").onclick = (e) => {
   const btn = e.target.closest("[data-crew]");
+  if (btn) setCrew(btn.dataset.crew);
+};
+$("tripCrewChips").onclick = (e) => {
+  const btn = e.target.closest("[data-crew]");
+  if (btn) setCrew(btn.dataset.crew);
+};
+$("tripStatusChips").onclick = (e) => {
+  const btn = e.target.closest("[data-trip-status]");
   if (!btn) return;
-  state.crew = btn.dataset.crew;
-  [...$("crewPills").children].forEach((b) => b.classList.toggle("on", b === btn));
-  renderAll();
+  state.tripStatus = btn.dataset.tripStatus;
+  [...$("tripStatusChips").children].forEach((b) => b.classList.toggle("on", b === btn));
+  renderMobileTrips();
+};
+$("tripSearch").addEventListener("input", () => {
+  state.tripQuery = $("tripSearch").value.trim().toLowerCase();
+  renderMobileTrips();
+});
+$("parkVisitChips").onclick = (e) => {
+  const btn = e.target.closest("[data-park-filter]");
+  if (!btn) return;
+  state.parkFilter = btn.dataset.parkFilter;
+  [...$("parkVisitChips").children].forEach((b) => b.classList.toggle("on", b === btn));
+  renderMobileParks();
 };
 $("mapModes").onclick = (e) => {
   const btn = e.target.closest("[data-mode]");
   if (!btn) return;
   state.mapMode = btn.dataset.mode;
   state.expandedTripId = null;
+  hidePeek();
   [...$("mapModes").children].forEach((b) => b.classList.toggle("on", b === btn));
   renderAll();
 };
@@ -177,6 +253,7 @@ $("pinFilters").onclick = (e) => {
 };
 $("resetMap").onclick = () => {
   state.expandedTripId = null;
+  hidePeek();
   renderAll();
 };
 $("openExpandedTrip").onclick = () => {
@@ -184,15 +261,18 @@ $("openExpandedTrip").onclick = () => {
 };
 
 function filteredTrips() {
-  const status = $("filterStatus").value;
-  const year = $("filterYear").value;
-  const member = $("filterMember").value;
+  const tripsTab = isPhone() && state.tab === "trips";
+  const status = tripsTab ? state.tripStatus : $("filterStatus").value;
+  const year = isPhone() ? "" : $("filterYear").value;
+  const member = isPhone() ? "" : $("filterMember").value;
+  const q = tripsTab ? state.tripQuery : "";
   return state.trips.filter((t) => {
     if (status && t.status !== status) return false;
     if (year && String(t.year || "") !== year) return false;
     if (state.crew && (t.trip_type || "all_family") !== state.crew) return false;
     if (state.value && !(t.values || []).includes(state.value)) return false;
     if (member && !(t.contributors || []).some((c) => String(c.id) === member) && String(t.created_by) !== member) return false;
+    if (q && !`${t.title} ${t.place_name || ""} ${t.summary || ""}`.toLowerCase().includes(q)) return false;
     return true;
   });
 }
@@ -215,6 +295,8 @@ function renderAll() {
   renderCards("scrapbookCards", filteredTrips().filter((t) => t.status === "past" || $("filterStatus").value));
   renderPlan();
   renderFamily();
+  renderMobileTrips();
+  renderMobileParks();
 }
 
 function renderTripList() {
@@ -236,17 +318,59 @@ function stopCountLabel(trip) {
   return n === 1 ? "1 stop" : `${n} stops`;
 }
 
+function parkStatusLabel(p) {
+  return p.visited ? (p.favorite ? "Favorite" : "Visited") : p.planned ? "Want to Go" : "Still to go";
+}
+
 function renderParkList() {
   const parks = state.parks.parks || [];
   $("parkBanner").classList.toggle("hidden", state.mapMode !== "parks");
   $("parkList").classList.toggle("hidden", state.mapMode !== "parks");
-  $("pinFilters").classList.toggle("hidden", state.mapMode !== "pins");
+  $("pinFilters").classList.toggle("hidden", state.mapMode !== "pins" || !!state.expandedTripId);
   $("parkCount").textContent = `${state.parks.visited_count || 0} / ${state.parks.total || 63} National Parks`;
   $("parkList").innerHTML = parks.map((p) => `
-    <div class="park-row${p.visited ? " visited" : p.planned ? " planned" : ""}">
+    <button class="park-row${p.visited ? " visited" : p.planned ? " planned" : ""}" data-park="${p.id}" type="button">
       <span><b>${esc(p.name)}</b><br><span class="hint">${esc(p.state)}</span></span>
-      <span>${p.visited ? (p.favorite ? "Favorite" : "Visited") : p.planned ? "Want to Go" : "Still to go"}</span>
-    </div>`).join("");
+      <span>${parkStatusLabel(p)}</span>
+    </button>`).join("");
+  $("parkList").onclick = (e) => {
+    const btn = e.target.closest("[data-park]");
+    if (btn) openPark(btn.dataset.park);
+  };
+}
+
+function renderMobileTrips() {
+  const trips = filteredTrips();
+  $("mobileTripCards").innerHTML = trips.length ? trips.map((t) => tripCard(t, `<div class="row" style="margin-top:10px"><span class="hint">${stopCountLabel(t)}</span></div>`)).join("") : `<p class="hint">No adventures match these filters yet.</p>`;
+  $("mobileTripCards").onclick = (e) => {
+    const btn = e.target.closest("[data-open]");
+    if (btn) openTrip(btn.dataset.open);
+  };
+}
+
+function renderMobileParks() {
+  const parks = state.parks.parks || [];
+  const visited = state.parks.visited_count || 0;
+  const total = state.parks.total || 63;
+  const pct = total ? Math.round((visited / total) * 100) : 0;
+  $("parkRing").style.setProperty("--pct", String(pct));
+  $("parkRingCount").textContent = String(visited);
+  $("parkTabCount").textContent = `${visited} / ${total} National Parks`;
+  $("parkBarFill").style.width = `${pct}%`;
+  const shown = parks.filter((p) => {
+    if (state.parkFilter === "visited") return p.visited;
+    if (state.parkFilter === "open") return !p.visited;
+    return true;
+  });
+  $("mobileParkList").innerHTML = shown.map((p) => `
+    <button class="park-row${p.visited ? " visited" : p.planned ? " planned" : ""}" data-park="${p.id}" type="button">
+      <span><b>${esc(p.name)}</b><br><span class="hint">${esc(p.full_name || p.state)} · ${esc(p.state)}</span></span>
+      <span>${parkStatusLabel(p)}</span>
+    </button>`).join("") || `<p class="hint">No parks in this filter.</p>`;
+  $("mobileParkList").onclick = (e) => {
+    const btn = e.target.closest("[data-park]");
+    if (btn) openPark(btn.dataset.park);
+  };
 }
 
 function tripCard(t, extra = "") {
@@ -296,7 +420,7 @@ function renderFamily() {
 
 function ensureMap() {
   if (state.map) return;
-  state.map = L.map("map", { worldCopyJump: true, minZoom: 0 }).setView([20, 0], 2);
+  state.map = L.map("map", { worldCopyJump: true, minZoom: 0, zoomControl: true }).setView([20, 0], 2);
   L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
     attribution: "Tiles &copy; Esri",
     maxZoom: 19,
@@ -307,8 +431,38 @@ function ensureMap() {
     $("latInput").value = e.latlng.lat.toFixed(5);
     $("lngInput").value = e.latlng.lng.toFixed(5);
   });
-  setTimeout(() => state.map.invalidateSize(), 80);
-  window.addEventListener("resize", () => state.map && state.map.invalidateSize());
+  refreshMapSize();
+  window.addEventListener("resize", () => {
+    refreshMapSize();
+    if (!isPhone() && ["trips", "parks", "add"].includes(state.tab)) setTab("map");
+  });
+}
+
+function syncMinZoom() {
+  if (!state.map) return;
+  if (!isPhone()) {
+    state.map.setMinZoom(0);
+    return;
+  }
+  const size = state.map.getSize();
+  const needed = Math.max(size.x, size.y, 256);
+  state.map.setMinZoom(Math.max(1, Math.ceil(Math.log2(needed / 256))));
+}
+
+function refreshMapSize() {
+  if (!state.map) return;
+  state.map.invalidateSize();
+  syncMinZoom();
+  setTimeout(() => {
+    if (!state.map) return;
+    state.map.invalidateSize();
+    syncMinZoom();
+  }, 80);
+  setTimeout(() => {
+    if (!state.map) return;
+    state.map.invalidateSize();
+    syncMinZoom();
+  }, 320);
 }
 
 function pinColor(status) {
@@ -339,8 +493,8 @@ function clearMapLayers() {
 
 function addMarker(lat, lng, icon, tooltip, onClick, popup) {
   const marker = L.marker([lat, lng], { icon }).addTo(state.map);
-  if (tooltip) marker.bindTooltip(tooltip);
-  if (popup) marker.bindPopup(popup);
+  if (tooltip && !isPhone()) marker.bindTooltip(tooltip);
+  if (popup && !isPhone()) marker.bindPopup(popup);
   if (onClick) marker.on("click", onClick);
   state.markers.push(marker);
   return marker;
@@ -350,12 +504,25 @@ function stopPopup(trip, stop, index) {
   return `<b>${index ? index + ". " : ""}${esc(stop.name)}</b><br>${esc(stop.note || "No note yet.")}<br><span class="hint">${esc(VISIT_LABEL[visitStatus(stop, trip)] || "Visited")} · ${esc(stop.source || "manual")} · ${esc(trip.title)}</span>`;
 }
 
+function syncMapChrome() {
+  const expanded = !!state.expandedTripId;
+  const trip = expanded ? (state.trips.find((t) => Number(t.id) === Number(state.expandedTripId)) || state.trip) : null;
+  $("expandedChrome").classList.toggle("hidden", !expanded);
+  $("resetMap").classList.toggle("hidden", !expanded);
+  $("openExpandedTrip").classList.toggle("hidden", !expanded);
+  $("resetMap").textContent = state.mapMode === "trips" ? "Back to all trips" : "Reset view";
+  $("expandedTitle").textContent = trip ? trip.title : "";
+  $("mapModes").classList.toggle("hidden", expanded && isPhone());
+  $("crewPills").classList.toggle("hidden", expanded || state.mapMode === "parks");
+  $("pinFilters").classList.toggle("hidden", state.mapMode !== "pins" || expanded);
+}
+
 function renderMap() {
   if (!state.map) return;
+  state.map.invalidateSize();
+  syncMinZoom();
   clearMapLayers();
-  $("resetMap").classList.toggle("hidden", !state.expandedTripId);
-  $("openExpandedTrip").classList.toggle("hidden", !state.expandedTripId);
-  $("resetMap").textContent = state.mapMode === "trips" ? "Back to all trips" : "Reset view";
+  syncMapChrome();
   updateLegend();
   if (state.expandedTripId) return renderExpandedTrip();
   if (state.mapMode === "pins") return renderAllPins();
@@ -364,6 +531,7 @@ function renderMap() {
 }
 
 function updateLegend() {
+  if (!$("mapLegend")) return;
   if (state.mapMode === "pins" || state.expandedTripId) {
     $("mapLegend").innerHTML = `
       <span><i class="dot visited"></i>Visited</span>
@@ -387,6 +555,38 @@ function updateLegend() {
     <span><i class="pin-sample weekend_holiday"></i>Weekend &amp; Holiday</span>`;
 }
 
+function showPeek(html, onOpen) {
+  if (!isPhone()) return;
+  state.peek = { onOpen };
+  $("peekBody").innerHTML = html;
+  $("peekSheet").classList.add("on");
+}
+function hidePeek() {
+  state.peek = null;
+  $("peekSheet").classList.remove("on");
+}
+$("peekHandle").onclick = () => { if (state.peek?.onOpen) state.peek.onOpen(); };
+$("peekBody").onclick = (e) => {
+  const open = e.target.closest("[data-peek-open]");
+  const mapBtn = e.target.closest("[data-peek-map]");
+  if (open && state.peek?.onOpen) state.peek.onOpen();
+  if (mapBtn && state.expandedTripId) {
+    hidePeek();
+    expandTrip(state.expandedTripId);
+  }
+};
+
+function tripPeekHtml(trip) {
+  return `<span class="status ${trip.status}">${STATUS_LABEL[trip.status]}</span>
+    <span class="crew ${trip.trip_type || "all_family"}">${CREW_LABEL[trip.trip_type] || CREW_LABEL.all_family}</span>
+    <h2>${esc(trip.title)}</h2>
+    <p class="hint">${esc(trip.place_name || "Place TBD")}${trip.start_date ? " · " + trip.start_date : trip.year ? " · " + trip.year : ""} · ${stopCountLabel(trip)}</p>
+    <div class="row">
+      <button class="btn sm" data-peek-open type="button">Trip details</button>
+      <button class="btn sm ghost" data-peek-map type="button">View pins on map</button>
+    </div>`;
+}
+
 function renderTripPins() {
   const bounds = [];
   filteredTrips().forEach((trip) => {
@@ -397,7 +597,10 @@ function renderTripPins() {
     const crew = trip.trip_type || "all_family";
     const color = pinColor(trip.status);
     const html = crew === "couple" ? `<span style="color:${color}">♥</span>` : `<span style="background:${color}"></span>`;
-    addMarker(lat, lng, L.divIcon({ className: `map-pin ${crew}`, html, iconSize: [22, 22], iconAnchor: [11, 11] }), `${trip.title} · ${CREW_LABEL[crew] || CREW_LABEL.all_family}`, () => expandTrip(trip.id));
+    addMarker(lat, lng, L.divIcon({ className: `map-pin ${crew}`, html, iconSize: [22, 22], iconAnchor: [11, 11] }), `${trip.title} · ${CREW_LABEL[crew] || CREW_LABEL.all_family}`, () => {
+      expandTrip(trip.id);
+      showPeek(tripPeekHtml(trip), () => openTrip(trip.id));
+    });
     bounds.push([lat, lng]);
   });
   if (bounds.length) fitPins(bounds, 6);
@@ -414,7 +617,7 @@ function renderExpandedTrip() {
       stop.lat, stop.lng,
       L.divIcon({ className: `stop-pin ${status}`, html: `<span>${i + 1}</span>`, iconSize: [24, 24], iconAnchor: [12, 12] }),
       `${i + 1}. ${stop.name}`,
-      null,
+      () => showPeek(`<h2>${i + 1}. ${esc(stop.name)}</h2><p class="hint">${esc(VISIT_LABEL[status])} · ${esc(trip.title)}</p><p>${esc(stop.note || "No note yet.")}</p><button class="btn sm" data-peek-open type="button">Trip details</button>`, () => openTrip(trip.id)),
       stopPopup(trip, stop, i + 1),
     );
     bounds.push([stop.lat, stop.lng]);
@@ -423,6 +626,7 @@ function renderExpandedTrip() {
     state.route = L.polyline(stops.map((s) => [s.lat, s.lng]), { color: "#B0542F", weight: 2, dashArray: "6 8", opacity: 0.7 }).addTo(state.map);
   }
   if (bounds.length) fitPins(bounds, stops.length === 1 ? 10 : 12, true, state.map.getSize().x < 520 ? 36 : 30);
+  showPeek(tripPeekHtml(trip), () => openTrip(trip.id));
 }
 
 function renderAllPins() {
@@ -435,7 +639,10 @@ function renderAllPins() {
         stop.lat, stop.lng,
         L.divIcon({ className: `status-pin ${status}`, html: `<span></span>`, iconSize: [22, 22], iconAnchor: [11, 11] }),
         `${stop.name} · ${trip.title}`,
-        () => expandTrip(trip.id),
+        () => {
+          expandTrip(trip.id);
+          showPeek(tripPeekHtml(trip), () => openTrip(trip.id));
+        },
         stopPopup(trip, stop),
       );
       bounds.push([stop.lat, stop.lng]);
@@ -452,23 +659,48 @@ function renderParkPins() {
       park.lat, park.lng,
       L.divIcon({ className: `park-pin ${kind}`, html: `<span></span>`, iconSize: [16, 16], iconAnchor: [8, 8] }),
       `${park.full_name} · ${park.visited ? "Visited" : park.planned ? "Want to Go" : "Still to go"}`,
-      park.trip_ids?.[0] ? () => expandTrip(park.trip_ids[0]) : null,
+      () => openPark(park.id, { stayOnMap: true }),
     );
     bounds.push([park.lat, park.lng]);
   });
-  state.map.fitBounds([[18.2, -161.0], [71.5, -66.0]], { padding: [18, 18], maxZoom: 4 });
+  state.map.fitBounds([[18.2, -161.0], [71.5, -66.0]], { padding: isPhone() ? [80, 80] : [18, 18], maxZoom: 4 });
+}
+
+function openPark(id, opts = {}) {
+  const park = (state.parks.parks || []).find((p) => p.id === id);
+  if (!park) return;
+  const tripId = park.trip_ids?.[0];
+  if (!opts.stayOnMap) {
+    setTab("map");
+    state.mapMode = "parks";
+    state.expandedTripId = null;
+    [...$("mapModes").children].forEach((b) => b.classList.toggle("on", b.dataset.mode === "parks"));
+    renderAll();
+  }
+  setTimeout(() => {
+    if (state.map) state.map.setView([park.lat, park.lng], 6);
+    showPeek(`<h2>${esc(park.name)}</h2><p class="hint">${esc(park.full_name)} · ${esc(park.state)} · ${parkStatusLabel(park)}</p>
+      ${tripId ? `<button class="btn sm" data-peek-open type="button">Open linked trip</button>` : `<p class="hint">No linked trip yet.</p>`}`,
+    () => { if (tripId) openTrip(tripId, { expand: true }); });
+    if (!isPhone() && tripId) expandTrip(tripId);
+  }, 80);
 }
 
 function fitPins(bounds, maxZoom = 6, smooth = false, padOverride) {
   const narrow = state.map.getSize().x < 520;
   const pad = padOverride ?? (narrow ? 10 : 30);
-  const opts = { padding: [pad, pad], maxZoom };
+  const opts = isPhone()
+    ? { paddingTopLeft: [24, 118], paddingBottomRight: [24, 150], maxZoom }
+    : { padding: [pad, pad], maxZoom };
   if (smooth && state.map.flyToBounds) state.map.flyToBounds(bounds, { ...opts, duration: 0.7 });
   else state.map.fitBounds(bounds, opts);
   if (maxZoom <= 6) {
     const view = state.map.getBounds().pad(-0.04);
     const clipped = bounds.some(([lat, lng]) => !view.contains([lat, lng]));
-    if (clipped) state.map.setView([18, 12], 0);
+    if (clipped) {
+      if (isPhone()) state.map.fitBounds([[-48, -170], [72, 180]], opts);
+      else state.map.setView([18, 12], 0);
+    }
   }
 }
 
@@ -476,27 +708,32 @@ function expandTrip(id) {
   state.expandedTripId = id;
   state.mapMode = "trips";
   [...$("mapModes").children].forEach((b) => b.classList.toggle("on", b.dataset.mode === "trips"));
-  state.tab = "map";
-  [...$("tabs").children].forEach((b) => b.classList.toggle("on", b.dataset.tab === "map"));
-  document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("on", p.id === "panel-map"));
+  setTab("map");
   setTimeout(() => state.map && state.map.invalidateSize(), 50);
   renderMap();
+}
+
+function drawerDates(t) {
+  return [t.start_date && t.end_date ? `${t.start_date} – ${t.end_date}` : t.start_date, t.target_season, t.year].filter(Boolean).join(" · ");
 }
 
 async function openTrip(id, opts = {}) {
   const data = await api("/api/adventures?id=" + id);
   state.trip = data.trip;
   if (opts.expand) expandTrip(data.trip.id);
+  hidePeek();
   const t = data.trip;
+  const tab = opts.section || state.drawerTab || "stops";
+  state.drawerTab = tab;
   $("drawer").innerHTML = `
     <div class="drawer-head">
       <div>
         <span class="status ${t.status}">${STATUS_LABEL[t.status]}</span>
         <span class="crew ${t.trip_type || "all_family"}">${CREW_LABEL[t.trip_type] || CREW_LABEL.all_family}</span>
         <h2>${esc(t.title)}</h2>
-        <p class="hint">${esc(t.place_name || "")}${t.start_date ? " · " + t.start_date : ""}${t.target_season ? " · " + t.target_season : ""}${t.year ? " · " + t.year : ""}</p>
+        <p class="hint">${esc(t.place_name || "")}${drawerDates(t) ? " · " + drawerDates(t) : ""}</p>
       </div>
-      <button class="btn sm ghost" id="closeDrawer" type="button">Close</button>
+      <button class="btn sm ghost close-x" id="closeDrawer" type="button" aria-label="Close trip">Close</button>
     </div>
     <div class="row">
       ${(t.values || []).map((key) => { const v = VALUES.find((x) => x.key === key); return v ? `<span class="chip"><b>${v.letter}</b>${v.label}</span>` : ""; }).join("")}
@@ -504,12 +741,19 @@ async function openTrip(id, opts = {}) {
     <p>${esc(t.summary || "")}</p>
     ${t.highlights ? `<p class="hint">${esc(t.highlights)}</p>` : ""}
     <div class="row">
+      <button class="btn sm" id="viewPinsBtn" type="button">View pins on map</button>
       <button class="btn sm" id="editTrip" type="button">Edit</button>
       ${t.status !== "past" ? `<button class="btn sm zion" id="gradTrip" type="button">Graduate to Past</button>` : ""}
       ${t.status !== "past" ? `<button class="heart${t.voted ? " on" : ""}" id="voteTrip" type="button">♥ ${t.vote_count || 0}</button>` : ""}
       <button class="btn sm ghost" id="deleteTrip" type="button">Delete</button>
     </div>
-    <div class="section"><h3>Stops</h3>
+    <div class="drawer-tabs" id="drawerTabs">
+      <button type="button" data-drawer-tab="stops">Stops</button>
+      <button type="button" data-drawer-tab="memories">Memories</button>
+      <button type="button" data-drawer-tab="photos">Photos</button>
+      <button type="button" data-drawer-tab="links">Links</button>
+    </div>
+    <div class="section" data-drawer-pane="stops"><h3>Stops</h3>
       ${(t.places || []).map((p, i) => `
         <div class="stop-card" data-stop="${p.id}">
           <b>${i + 1}. ${esc(p.name)}</b>
@@ -543,7 +787,7 @@ async function openTrip(id, opts = {}) {
       </select>
       <button class="btn sm" id="saveStop" type="button">Add stop pin</button>
     </div>
-    <div class="section"><h3>Family memories</h3>
+    <div class="section" data-drawer-pane="memories"><h3>Family memories</h3>
       ${(t.memories || []).map((m) => `<div class="memory"><b>${esc(m.author?.display_name || "Family")}</b><p>${esc(m.body)}</p></div>`).join("") || `<p class="hint">No memories yet.</p>`}
       <textarea id="memoryBody" placeholder="A favorite moment from ${esc(state.me.display_name)}"></textarea>
       <button class="btn sm" id="saveMemory" type="button">Add my memory</button>
@@ -555,13 +799,13 @@ async function openTrip(id, opts = {}) {
       <textarea id="dayNotes" placeholder="What happens this day"></textarea>
       <button class="btn sm" id="saveDay" type="button">Save day</button>
     </div>
-    <div class="section"><h3>Photos</h3>
+    <div class="section" data-drawer-pane="photos"><h3>Photos</h3>
       <div class="photos">${(t.photos || []).map((p) => `<figure><img src="${p.url}" alt="${esc(p.caption || "Trip photo")}"><figcaption>${esc(p.caption || "")} · ${esc(p.author?.display_name || "")}</figcaption></figure>`).join("")}</div>
       <input id="photoFile" type="file" accept="image/*">
       <input id="photoCaption" placeholder="Caption">
       <button class="btn sm" id="savePhoto" type="button">Upload photo</button>
     </div>
-    <div class="section"><h3>Albums & videos</h3>
+    <div class="section" data-drawer-pane="links"><h3>Albums & videos</h3>
       ${(t.links || []).map((l) => `<p><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title || l.url)}</a></p>`).join("")}
       <input id="linkUrl" placeholder="Google Photos, Drive, or YouTube link">
       <input id="linkTitle" placeholder="Title">
@@ -575,7 +819,13 @@ async function openTrip(id, opts = {}) {
   `;
   $("drawer").classList.add("on");
   $("backdrop").classList.add("on");
+  setDrawerTab(tab);
   $("closeDrawer").onclick = closeDrawer;
+  $("viewPinsBtn").onclick = () => { closeDrawer(); expandTrip(t.id); };
+  $("drawerTabs").onclick = (e) => {
+    const btn = e.target.closest("[data-drawer-tab]");
+    if (btn) setDrawerTab(btn.dataset.drawerTab);
+  };
   $("editTrip").onclick = () => openEditor(t);
   if ($("gradTrip")) $("gradTrip").onclick = async () => { await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "graduate", id: t.id }) }); await refresh(); openTrip(t.id); };
   if ($("voteTrip")) $("voteTrip").onclick = async () => { await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "vote", trip_id: t.id }) }); await refresh(); openTrip(t.id); };
@@ -586,7 +836,7 @@ async function openTrip(id, opts = {}) {
   };
   $("saveMemory").onclick = async () => {
     await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "memory", trip_id: t.id, body: $("memoryBody").value }) });
-    openTrip(t.id); refresh();
+    openTrip(t.id, { section: "memories" }); refresh();
   };
   $("saveDay").onclick = async () => {
     await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "day", trip_id: t.id, day_number: $("dayNum").value, title: $("dayTitle").value, notes: $("dayNotes").value }) });
@@ -594,7 +844,7 @@ async function openTrip(id, opts = {}) {
   };
   $("saveLink").onclick = async () => {
     await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "link", trip_id: t.id, url: $("linkUrl").value, title: $("linkTitle").value }) });
-    openTrip(t.id);
+    openTrip(t.id, { section: "links" });
   };
   if ($("saveComment")) $("saveComment").onclick = async () => {
     await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "comment", trip_id: t.id, body: $("commentBody").value }) });
@@ -611,7 +861,7 @@ async function openTrip(id, opts = {}) {
         await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "update-place", id: statusBtn.dataset.id, visit_status: statusBtn.dataset.stopStatus }) });
         await refresh();
         expandTrip(t.id);
-        openTrip(t.id);
+        openTrip(t.id, { section: "stops" });
       } else if (editBtn) {
         document.querySelector(`[data-stop-edit="${editBtn.dataset.editStop}"]`)?.classList.toggle("hidden");
       } else if (saveBtn) {
@@ -625,13 +875,13 @@ async function openTrip(id, opts = {}) {
         }) });
         await refresh();
         expandTrip(t.id);
-        openTrip(t.id);
+        openTrip(t.id, { section: "stops" });
       } else if (deleteBtn) {
         if (!confirm("Remove this stop pin?")) return;
         await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "delete-place", id: deleteBtn.dataset.deleteStop }) });
         await refresh();
         expandTrip(t.id);
-        openTrip(t.id);
+        openTrip(t.id, { section: "stops" });
       }
     } catch (err) { alert(err.message); }
   };
@@ -657,9 +907,16 @@ async function openTrip(id, opts = {}) {
       }) });
       await refresh();
       expandTrip(t.id);
-      openTrip(t.id);
+      openTrip(t.id, { section: "stops" });
     } catch (err) { alert(err.message); }
   };
+}
+
+function setDrawerTab(tab) {
+  state.drawerTab = tab;
+  const tabs = $("drawerTabs");
+  if (tabs) [...tabs.children].forEach((b) => b.classList.toggle("on", b.dataset.drawerTab === tab));
+  document.querySelectorAll("#drawer [data-drawer-pane]").forEach((pane) => pane.classList.toggle("on", pane.dataset.drawerPane === tab));
 }
 
 function closeDrawer() {
@@ -668,6 +925,15 @@ function closeDrawer() {
 }
 $("backdrop").onclick = closeDrawer;
 
+let drawerTouchY = null;
+$("drawer").addEventListener("touchstart", (e) => { drawerTouchY = e.changedTouches[0].clientY; }, { passive: true });
+$("drawer").addEventListener("touchend", (e) => {
+  if (drawerTouchY == null) return;
+  const dy = e.changedTouches[0].clientY - drawerTouchY;
+  if (dy > 80 && $("drawer").scrollTop <= 0) closeDrawer();
+  drawerTouchY = null;
+}, { passive: true });
+
 async function uploadPhoto() {
   const file = $("photoFile").files[0];
   if (!file) return alert("Choose a photo first.");
@@ -675,7 +941,7 @@ async function uploadPhoto() {
   await api("/api/adventures-photo", { method: "POST", body: JSON.stringify({
     trip_id: state.trip.id, caption: $("photoCaption").value, content_type: compressed.type, data_base64: compressed.data,
   }) });
-  openTrip(state.trip.id); refresh();
+  openTrip(state.trip.id, { section: "photos" }); refresh();
 }
 
 function compressImage(file) {
@@ -697,7 +963,7 @@ function compressImage(file) {
   });
 }
 
-function openEditor(trip) {
+function openEditor(trip, preset = {}) {
   state.editingId = trip?.id || null;
   $("editTitle").textContent = trip ? "Edit adventure" : "New adventure";
   const form = $("editForm");
@@ -705,7 +971,7 @@ function openEditor(trip) {
   form.place_name.value = trip?.place_name || "";
   form.lat.value = trip?.lat ?? "";
   form.lng.value = trip?.lng ?? "";
-  form.status.value = trip?.status || "idea";
+  form.status.value = trip?.status || preset.status || "idea";
   form.trip_type.value = trip?.trip_type || "all_family";
   form.target_year.value = trip?.target_year || "";
   form.start_date.value = trip?.start_date || "";
@@ -723,6 +989,59 @@ function openEditor(trip) {
 $("addBtn").onclick = () => openEditor(null);
 $("cancelEdit").onclick = () => $("editModal").classList.remove("on");
 $("editValues").onclick = (e) => { const chip = e.target.closest(".chip"); if (chip) chip.classList.toggle("on"); };
+
+document.querySelector(".add-grid").onclick = (e) => {
+  const btn = e.target.closest("[data-add]");
+  if (!btn) return;
+  const mode = btn.dataset.add;
+  state.addMode = mode;
+  state.addTripId = null;
+  $("addFollow").classList.add("hidden");
+  $("quickPhotoFile").classList.add("hidden");
+  $("quickPhotoCaption").classList.add("hidden");
+  $("quickMemoryBody").classList.add("hidden");
+  $("quickSaveBtn").classList.add("hidden");
+  if (mode === "trip") return openEditor(null, { status: "upcoming" });
+  if (mode === "dream") return openEditor(null, { status: "idea" });
+  if (mode === "import") return setTab("import");
+  if (mode === "family") return setTab("family");
+  $("addFollow").classList.remove("hidden");
+  $("addFollowHint").textContent = mode === "photo" ? "Choose a trip, then pick a photo from your camera roll." : "Choose a trip, then write the memory.";
+  $("addTripPick").innerHTML = state.trips.map((t) => tripCard(t)).join("") || `<p class="hint">Add a trip first.</p>`;
+  $("addTripPick").onclick = (ev) => {
+    const card = ev.target.closest("[data-open]");
+    if (!card) return;
+    state.addTripId = card.dataset.open;
+    [...$("addTripPick").children].forEach((c) => c.classList.toggle("on", c === card));
+    if (mode === "photo") {
+      $("quickPhotoFile").classList.remove("hidden");
+      $("quickPhotoCaption").classList.remove("hidden");
+    } else {
+      $("quickMemoryBody").classList.remove("hidden");
+    }
+    $("quickSaveBtn").classList.remove("hidden");
+  };
+};
+
+$("quickSaveBtn").onclick = async () => {
+  if (!state.addTripId) return alert("Choose a trip first.");
+  try {
+    if (state.addMode === "photo") {
+      const file = $("quickPhotoFile").files[0];
+      if (!file) return alert("Choose a photo first.");
+      const compressed = await compressImage(file);
+      await api("/api/adventures-photo", { method: "POST", body: JSON.stringify({
+        trip_id: state.addTripId, caption: $("quickPhotoCaption").value, content_type: compressed.type, data_base64: compressed.data,
+      }) });
+    } else {
+      await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "memory", trip_id: state.addTripId, body: $("quickMemoryBody").value }) });
+    }
+    $("addFollow").classList.add("hidden");
+    await refresh();
+    openTrip(state.addTripId, { section: state.addMode === "photo" ? "photos" : "memories" });
+  } catch (err) { alert(err.message); }
+};
+
 $("searchPlace").onclick = async () => {
   $("placeResults").innerHTML = `<p class="hint">Searching…</p>`;
   try {
