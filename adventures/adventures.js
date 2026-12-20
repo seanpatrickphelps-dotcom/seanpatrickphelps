@@ -628,6 +628,20 @@ function postcardDateLabel(trip) {
   return STATUS_LABEL[trip?.status] || "Adventure";
 }
 
+function postcardPostmarkPlace(trip) {
+  return postcardWhere(trip).split(/,|&/)[0].trim();
+}
+
+function postcardPostmarkDate(trip) {
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  if (trip?.start_date) {
+    const [year, month] = String(trip.start_date).split("-");
+    return month ? `${months[Number(month) - 1]} ${year}` : year;
+  }
+  if (trip?.year) return String(trip.year);
+  return STATUS_LABEL[trip?.status] || "";
+}
+
 function postcardCover(trip) {
   if (trip?.cover_photo?.url) return trip.cover_photo;
   const photo = (trip?.photos || [])[0];
@@ -667,7 +681,7 @@ function renderPostcard(trip) {
   $("postcardWhere").textContent = postcardWhere(trip);
   $("postcardStops").textContent = postcardStopsLine(trip);
   $("postcardSource").textContent = postcardSourceNote(trip);
-  $("postcardPostmark").innerHTML = `${esc(postcardWhere(trip).split(",")[0])}<br>${esc(postcardDateLabel(trip))}`;
+  $("postcardPostmark").innerHTML = `${esc(postcardPostmarkPlace(trip))}<br>${esc(postcardPostmarkDate(trip))}`;
   $("postcardStopsBtn").textContent = (trip.places || []).length > 1 ? "Show stops on the map" : "Show this pin on the map";
   renderPostcardPhoto(trip);
 }

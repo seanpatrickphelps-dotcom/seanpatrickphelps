@@ -260,37 +260,41 @@
   <button class="postcard-scrim" id="postcardScrim" type="button" aria-label="Close postcard and return to the map"></button>
   <article class="postcard" id="postcardCard" tabindex="0" role="link" aria-label="Open trip itinerary, memories, and photos">
     <button class="postcard-close" id="postcardClose" type="button" aria-label="Close postcard">Close</button>
-    <div class="postcard-photo" id="postcardPhoto"></div>
-    <div class="postcard-body">
-      <div class="postcard-message">
-        <div class="mono">Phelps Adventures</div>
-        <h2 id="postcardTitle"></h2>
-        <p class="postcard-note" id="postcardNote"></p>
-        <p class="postcard-meta" id="postcardMeta"></p>
-        <p class="postcard-open-hint">Tap this postcard for the itinerary, memories, and photo albums.</p>
-      </div>
-      <div class="postcard-address">
-        <div class="postcard-postmark" id="postcardPostmark" aria-hidden="true"></div>
-        <div class="postcard-stamp" aria-hidden="true">
-          <span>Phelps</span>
-          <b>USA</b>
-          <small>Adventures</small>
+    <div class="postcard-scroll" id="postcardScroll">
+      <div class="postcard-photo" id="postcardPhoto"></div>
+      <div class="postcard-body">
+        <div class="postcard-message">
+          <div class="mono">Phelps Adventures</div>
+          <h2 id="postcardTitle"></h2>
+          <p class="postcard-note" id="postcardNote"></p>
+          <p class="postcard-meta" id="postcardMeta"></p>
+          <p class="postcard-open-hint">Tap this postcard for the itinerary, memories, and photo albums.</p>
         </div>
-        <div class="postcard-lines">
-          <div class="postcard-line">
-            <span>Who went</span>
-            <strong id="postcardWho"></strong>
+        <div class="postcard-address">
+          <div class="postcard-marks" aria-hidden="true">
+            <div class="postcard-postmark" id="postcardPostmark"></div>
+            <div class="postcard-stamp">
+              <span>Phelps</span>
+              <b>USA</b>
+              <small>Adventures</small>
+            </div>
           </div>
-          <div class="postcard-line">
-            <span>Where</span>
-            <strong id="postcardWhere"></strong>
+          <div class="postcard-lines">
+            <div class="postcard-line">
+              <span>Who went</span>
+              <strong id="postcardWho"></strong>
+            </div>
+            <div class="postcard-line">
+              <span>Where</span>
+              <strong id="postcardWhere"></strong>
+            </div>
+            <div class="postcard-line">
+              <span>Stops</span>
+              <strong id="postcardStops"></strong>
+            </div>
           </div>
-          <div class="postcard-line">
-            <span>Stops</span>
-            <strong id="postcardStops"></strong>
-          </div>
+          <p class="postcard-source" id="postcardSource"></p>
         </div>
-        <p class="postcard-source" id="postcardSource"></p>
       </div>
     </div>
     <div class="postcard-actions">
