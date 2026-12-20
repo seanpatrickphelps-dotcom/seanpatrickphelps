@@ -648,11 +648,14 @@ function renderPostcardPhoto(trip, targetId = "postcardPhoto") {
   if (!target) return;
   const cover = postcardCover(trip);
   if (cover?.url) {
+    target.classList.remove("portrait");
     target.innerHTML = `<img src="${esc(cover.url)}" alt="${esc(cover.caption || trip.title || "Trip photo")}">`;
     const img = target.querySelector("img");
-    img.onload = () => {
+    const markShape = () => {
       target.classList.toggle("portrait", img.naturalHeight > img.naturalWidth);
     };
+    img.onload = markShape;
+    if (img.complete && img.naturalWidth > 0) markShape();
     img.onerror = () => {
       target.classList.remove("portrait");
       target.innerHTML = postcardPlaceholderHtml(trip);
