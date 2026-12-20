@@ -160,7 +160,9 @@ test("privacy files keep adventures off the public site", () => {
   assert.match(ui, /Sean &amp; Tiff/);
   assert.match(ui, /Weekend &amp; Holiday/);
   assert.match(ui, /All Family/);
-  assert.match(ui, /id="tripFilterBtn"/);
+  assert.match(ui, /id="tripWhatBtn"/);
+  assert.match(ui, /id="tripWhoBtn"/);
+  assert.match(ui, /id="tripWhenBtn"/);
   assert.equal(ui.includes('id="tripStatusChips"'), false);
   assert.equal(ui.includes('id="tripCrewChips"'), false);
   assert.equal(/password.*=.*['\"][^'\"]+['\"]/i.test(sql), false);

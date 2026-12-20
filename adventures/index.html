@@ -133,12 +133,30 @@
       <label class="sr-only" for="tripSearch">Search trips</label>
       <input id="tripSearch" type="search" placeholder="Search past, upcoming, and dream trips" enterkeyhint="search">
       <div class="trip-filter" id="tripFilter">
-        <button type="button" id="tripFilterBtn" class="trip-filter-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="tripFilterMenu">
-          <span id="tripFilterLabel">Filter trips</span>
-          <span class="trip-filter-caret" aria-hidden="true">▾</span>
-        </button>
+        <div class="trip-filter-row">
+          <div class="trip-filter-slot">
+            <button type="button" id="tripWhatBtn" class="trip-filter-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="tripWhatMenu" aria-label="Filter by what">
+              <span id="tripWhatLabel">What</span>
+              <span class="trip-filter-caret" aria-hidden="true">▾</span>
+            </button>
+            <div id="tripWhatMenu" class="apple-menu hidden" role="menu" aria-label="What" tabindex="-1"></div>
+          </div>
+          <div class="trip-filter-slot">
+            <button type="button" id="tripWhoBtn" class="trip-filter-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="tripWhoMenu" aria-label="Filter by who">
+              <span id="tripWhoLabel">Who</span>
+              <span class="trip-filter-caret" aria-hidden="true">▾</span>
+            </button>
+            <div id="tripWhoMenu" class="apple-menu hidden" role="menu" aria-label="Who" tabindex="-1"></div>
+          </div>
+          <div class="trip-filter-slot">
+            <button type="button" id="tripWhenBtn" class="trip-filter-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="tripWhenMenu" aria-label="Filter by when">
+              <span id="tripWhenLabel">When</span>
+              <span class="trip-filter-caret" aria-hidden="true">▾</span>
+            </button>
+            <div id="tripWhenMenu" class="apple-menu hidden" role="menu" aria-label="When" tabindex="-1"></div>
+          </div>
+        </div>
         <button type="button" id="tripFilterClear" class="trip-filter-clear hidden">Clear filters</button>
-        <div id="tripFilterMenu" class="apple-menu hidden" role="menu" aria-label="Trip filters" tabindex="-1"></div>
       </div>
       <div class="cards mobile-cards" id="mobileTripCards"></div>
     </section>

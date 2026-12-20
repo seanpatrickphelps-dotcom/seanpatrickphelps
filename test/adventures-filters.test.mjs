@@ -57,9 +57,14 @@ test("trips view replaces chip rows with an accessible What Who When menu", () =
   assert.match(html, /id="tripSearch"/);
   assert.match(html, /Search past, upcoming, and dream trips/);
   assert.match(html, /id="bottomNav"/);
-  assert.match(html, /id="tripFilterBtn"/);
+  assert.match(html, /id="tripWhatBtn"/);
+  assert.match(html, /id="tripWhoBtn"/);
+  assert.match(html, /id="tripWhenBtn"/);
   assert.match(html, /aria-haspopup="menu"/);
-  assert.match(html, /id="tripFilterMenu"/);
+  assert.match(html, /id="tripWhatMenu"/);
+  assert.match(html, /id="tripWhoMenu"/);
+  assert.match(html, /id="tripWhenMenu"/);
+  assert.equal(html.includes('id="tripFilterBtn"'), false);
   assert.match(html, /Clear filters/);
   assert.match(html, /sean-only-option hidden/);
   assert.equal(html.includes('id="tripStatusChips"'), false);

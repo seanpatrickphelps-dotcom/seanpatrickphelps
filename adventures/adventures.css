@@ -165,13 +165,17 @@ main{flex:1;padding:12px 16px 96px}
 .trips-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:0 0 8px}
 .trips-head h1{font-family:'Fraunces',serif;font-size:32px;margin:2px 0 0;font-weight:550;line-height:1}
 #panel-trips #tripSearch{margin:8px 0}
-.trip-filter{position:relative;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 12px;z-index:30}
-.trip-filter-btn,.trip-filter-clear{display:inline-flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--night);font-weight:600}
-.trip-filter-btn{min-width:min(100%,220px);flex:1}
+.trip-filter{margin:4px 0 12px;z-index:30}
+.trip-filter-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.trip-filter-slot{position:relative;min-width:0}
+.trip-filter-btn,.trip-filter-clear{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--night);font-weight:600}
+.trip-filter-btn{width:100%;min-width:0}
+.trip-filter-btn span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trip-filter-btn.on{background:var(--night);color:var(--snow);border-color:var(--night)}
-.trip-filter-caret{font-size:12px;opacity:.8}
-.trip-filter-clear{background:transparent}
-.apple-menu{position:absolute;top:calc(100% + 6px);left:0;right:0;max-width:360px;max-height:min(62dvh,520px);overflow:auto;-webkit-overflow-scrolling:touch;background:rgba(255,253,248,.96);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(23,33,31,.1);border-radius:16px;box-shadow:0 18px 44px -18px rgba(23,33,31,.45),0 2px 8px rgba(23,33,31,.08);padding:8px 0;z-index:40}
+.trip-filter-caret{font-size:12px;opacity:.8;flex:0 0 auto}
+.trip-filter-clear{background:transparent;margin-top:8px}
+.apple-menu{position:absolute;top:calc(100% + 6px);left:0;min-width:min(220px,calc(100vw - 32px));width:max(100%,180px);max-width:min(280px,calc(100vw - 32px));max-height:min(62dvh,520px);overflow:auto;-webkit-overflow-scrolling:touch;background:rgba(255,253,248,.96);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(23,33,31,.1);border-radius:16px;box-shadow:0 18px 44px -18px rgba(23,33,31,.45),0 2px 8px rgba(23,33,31,.08);padding:8px 0;z-index:40}
+.trip-filter-slot:last-child .apple-menu{left:auto;right:0}
 .apple-menu-group{padding:4px 0 6px}
 .apple-menu-group + .apple-menu-group{border-top:1px solid var(--line)}
 .apple-menu-label{padding:8px 14px 4px;color:var(--slate);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
@@ -270,8 +274,8 @@ body.postcard-open .peek{display:none !important}
   main{padding:16px 22px 40px}
   #panel-trips .trips-head{display:flex}
   #panel-trips .mobile-cards{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
-  .apple-menu{max-width:380px;right:auto;width:min(380px,100%)}
-  .trip-filter-btn{flex:0 0 auto;min-width:240px;max-width:360px}
+  .trip-filter-row{max-width:520px}
+  .apple-menu{max-width:240px}
   .photos{grid-template-columns:repeat(4,1fr)}
   .seg{background:transparent;border:0;padding:0;width:auto;display:flex;flex-wrap:wrap}
   .seg button{border:1px solid var(--line);background:#fff;flex:0 0 auto}
@@ -310,7 +314,7 @@ body.postcard-open .peek{display:none !important}
   #panel-trips.on,#panel-parks.on,#panel-add.on,#panel-import.on,#panel-family.on{overflow:auto;-webkit-overflow-scrolling:touch;padding:0 16px calc(var(--nav-h) + var(--safe-bottom) + 18px)}
   #panel-trips .phone-head,#panel-parks .phone-head,#panel-add .phone-head{padding-left:0;padding-right:0}
   #tripSearch{margin:8px 0;flex:0 0 auto}
-  .apple-menu{max-width:none;max-height:min(58dvh,480px)}
+  .apple-menu{max-height:min(58dvh,480px)}
   .phone-head,.park-progress,.add-grid{flex:0 0 auto}
   .mobile-cards{grid-template-columns:1fr;padding-bottom:8px}
   .park-progress{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;margin:8px 0 12px;box-shadow:var(--shadow)}
