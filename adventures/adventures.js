@@ -723,53 +723,69 @@ function pinMediaHtml(stop, { limit = 8, quiet = false } = {}) {
   ${quiet ? "" : `<p class="pin-media-count">${stop.media_count || media.length} item${(stop.media_count || media.length) === 1 ? "" : "s"} from this stop${extra > 0 ? ` · ${extra} more on the trip page` : ""}</p>`}`;
 }
 
-function tripValueLine(trip) {
-  const labels = (trip?.values || []).map((key) => {
-    const value = VALUES.find((item) => item.key === key);
-    return value ? `${value.letter} ${value.label}` : "";
-  }).filter(Boolean);
-  return labels.length ? `<p class="trip-values">${esc(labels.join(" · "))}</p>` : "";
+function tripMetaLine(trip) {
+  return [postcardAddressee(trip).label, trip?.place_name, drawerDates(trip)].filter(Boolean);
 }
 
-function tripPhotoStripHtml(trip) {
-  const items = [];
-  (trip?.photos || []).forEach((photo) => {
-    items.push({
-      kind: "photo",
-      id: photo.id,
-      thumb_url: photo.url,
-      caption: photo.caption || "Trip photo",
-    });
-  });
-  (trip?.places || []).forEach((place) => {
-    pinMediaList(place).forEach((media) => items.push({ kind: "pin", ...media }));
-  });
-  if (!items.length) return "";
-  return `<div class="trip-photo-row pin-media" aria-label="Trip photos and videos">
-    ${items.map((item) => {
-      if (item.kind === "photo") {
-        return `<button type="button" data-trip-photo="${item.id}" aria-label="${esc(item.caption)}">
-          <img src="${esc(item.thumb_url)}" alt="${esc(item.caption)}" loading="lazy">
-        </button>`;
-      }
-      return `<button type="button" data-pin-media="${item.id}" data-pin-video="${item.is_video ? "1" : "0"}" aria-label="${esc(item.caption || (item.is_video ? "Play stop video" : "Open stop photo"))}">
-        <img src="${esc(item.thumb_url)}" alt="${esc(item.caption || (item.is_video ? "Stop video" : "Stop photo"))}" loading="lazy">
-        ${item.is_video ? `<span class="pin-media-play" aria-hidden="true">▶</span>` : ""}
-      </button>`;
-    }).join("")}
+function tripMetaHtml(trip) {
+  const whoPlace = [postcardAddressee(trip).label, trip?.place_name].filter(Boolean).join(" · ");
+  const dates = drawerDates(trip);
+  return `${whoPlace ? `<p class="trip-meta">${esc(whoPlace)}</p>` : ""}${dates ? `<p class="trip-meta">${esc(dates)}</p>` : ""}`;
+}
+
+function tripUploadedPhotosHtml(trip) {
+  const photos = trip?.photos || [];
+  if (!photos.length) return "";
+  return `<div class="trip-photo-row pin-media" aria-label="Trip photos">
+    ${photos.map((photo) => `<button type="button" data-trip-photo="${photo.id}" aria-label="${esc(photo.caption || "Trip photo")}">
+      <img src="${esc(photo.url)}" alt="${esc(photo.caption || "Trip photo")}" loading="lazy">
+    </button>`).join("")}
   </div>`;
+}
+
+function isPhotoAlbumLink(link) {
+  const url = String(link?.url || "");
+  return link?.kind === "photos" || /photos\.google\.|photos\.app\.goo\.gl/i.test(url);
+}
+
+function isMapLink(link) {
+  const url = String(link?.url || "");
+  const title = String(link?.title || "");
+  return /maps\.google\.|google\.com\/maps|maps\.app\.goo\.gl/i.test(url) || /\bmap\b/i.test(title);
+}
+
+function tripMapLinks(trip) {
+  return (trip?.links || []).filter((link) => isMapLink(link) && !isPhotoAlbumLink(link));
 }
 
 function tripPlainLinksHtml(trip) {
   const rows = [];
+  (trip?.links || []).filter(isPhotoAlbumLink).forEach((link) => {
+    rows.push(`<a class="trip-album-link" href="${esc(link.url)}" target="_blank" rel="noopener">${esc(link.title || "Photo album")}</a>`);
+  });
   if (trip?.itinerary_doc_url) {
-    rows.push(`<a href="${esc(trip.itinerary_doc_url)}" target="_blank" rel="noopener">Open itinerary doc</a>`);
+    rows.push(`<a href="${esc(trip.itinerary_doc_url)}" target="_blank" rel="noopener">Itinerary</a>`);
   }
-  (trip?.links || []).forEach((link) => {
+  (trip?.links || []).filter((link) => !isPhotoAlbumLink(link) && !isMapLink(link)).forEach((link) => {
     rows.push(`<a href="${esc(link.url)}" target="_blank" rel="noopener">${esc(link.title || link.url)}</a>`);
   });
   if (!rows.length) return "";
   return `<div class="trip-plain-links">${rows.map((row) => `<p>${row}</p>`).join("")}</div>`;
+}
+
+function stopMediaHtml(stop, { edit = false } = {}) {
+  const media = pinMediaList(stop);
+  if (!media.length) return "";
+  const limit = edit ? 0 : 4;
+  const shown = limit > 0 ? media.slice(0, limit) : media;
+  const extra = media.length - shown.length;
+  return `<div class="pin-media stop-thumbs" data-pin-media-strip="${stop.id}">
+    ${shown.map((item) => `<button type="button" data-pin-media="${item.id}" data-pin-video="${item.is_video ? "1" : "0"}" aria-label="${esc(item.caption || (item.is_video ? "Play stop video" : "Open stop photo"))}">
+      <img src="${esc(item.thumb_url)}" alt="${esc(item.caption || (item.is_video ? "Stop video" : "Stop photo"))}" loading="lazy">
+      ${item.is_video ? `<span class="pin-media-play" aria-hidden="true">▶</span>` : ""}
+    </button>`).join("")}
+    ${extra > 0 ? `<button type="button" class="pin-media-more" data-expand-media="${stop.id}" aria-label="Show ${extra} more photos">+${extra}</button>` : ""}
+  </div>`;
 }
 
 function tripDaysHtml(trip) {
@@ -802,12 +818,10 @@ function tripCommentsHtml(trip, { edit = false } = {}) {
 }
 
 function tripStopCardHtml(trip, place, index, { edit = false } = {}) {
-  const media = pinMediaHtml(place, { limit: 0, quiet: true });
-  const note = place.note ? `<p class="hint">${esc(place.note)}</p>` : "";
+  const media = stopMediaHtml(place, { edit });
   if (!edit) {
     return `<div class="stop-card quiet" data-stop="${place.id}">
       <b>${index + 1}. ${esc(place.name)}</b>
-      ${note}
       ${media}
     </div>`;
   }
@@ -870,9 +884,9 @@ function tripEditFormsHtml(trip) {
 }
 
 function tripBrowseHtml(trip, { edit = false } = {}) {
-  const photos = tripPhotoStripHtml(trip);
+  const photos = tripUploadedPhotosHtml(trip);
   const links = tripPlainLinksHtml(trip);
-  return `${photos || links ? `<div class="trip-media-block">${photos}${links}</div>` : ""}
+  return `${photos || links ? `<div class="trip-media-block">${links}${photos}</div>` : ""}
     ${tripStopsHtml(trip, { edit })}
     ${tripMemoriesHtml(trip, { edit })}
     ${tripDaysHtml(trip)}
@@ -1245,7 +1259,24 @@ $("peekBody").onclick = (e) => {
     expandTrip(state.expandedTripId);
   }
 };
+function expandStopMedia(stopId) {
+  const trips = [state.trip, ...(state.trips || [])].filter(Boolean);
+  let stop = null;
+  for (const trip of trips) {
+    stop = (trip.places || []).find((place) => String(place.id) === String(stopId));
+    if (stop) break;
+  }
+  const strip = document.querySelector(`[data-pin-media-strip="${stopId}"]`);
+  if (!stop || !strip) return;
+  strip.outerHTML = stopMediaHtml(stop, { edit: true });
+}
+
 document.addEventListener("click", (e) => {
+  const moreBtn = e.target.closest("[data-expand-media]");
+  if (moreBtn) {
+    expandStopMedia(moreBtn.dataset.expandMedia);
+    return;
+  }
   const mediaBtn = e.target.closest("[data-pin-media]");
   if (mediaBtn && !mediaBtn.closest("#peekBody")) {
     openPinMedia(mediaBtn.dataset.pinMedia, mediaBtn.dataset.pinVideo === "1");
@@ -1448,10 +1479,12 @@ function formatTripRange(start, end) {
 
 function tripMenuHtml(trip, edit) {
   const planning = trip.status !== "past";
+  const mapLinks = tripMapLinks(trip);
   return `<div class="trip-menu-wrap">
     <button class="btn sm ghost trip-menu-btn" id="tripMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tripMenu" aria-label="Trip actions">⋯</button>
     <div id="tripMenu" class="apple-menu trip-menu hidden" role="menu" aria-label="Trip actions">
       <button class="apple-menu-item" id="viewPinsBtn" type="button" role="menuitem">View pins on map</button>
+      ${mapLinks.map((link, index) => `<a class="apple-menu-item" href="${esc(link.url)}" target="_blank" rel="noopener" role="menuitem">${mapLinks.length > 1 ? esc(link.title || `Trip map ${index + 1}`) : "Trip map"}</a>`).join("")}
       <button class="apple-menu-item" id="editTrip" type="button" role="menuitem">${edit ? "Done editing" : "Edit"}</button>
       ${planning ? `<button class="apple-menu-item" id="gradTrip" type="button" role="menuitem">Graduate to Past</button>` : ""}
       ${planning ? `<button class="apple-menu-item${trip.voted ? " on" : ""}" id="voteTrip" type="button" role="menuitem">♥ ${trip.vote_count || 0}</button>` : ""}
@@ -1478,24 +1511,20 @@ async function openTrip(id, opts = {}) {
   const t = data.trip;
   const edit = opts.edit != null ? !!opts.edit : !!state.drawerEdit && Number(previousId) === Number(id);
   state.drawerEdit = edit;
-  const who = postcardAddressee(t).label;
   $("drawer").innerHTML = `
     <div class="drawer-head">
       <div>
-        <p class="trip-kicker">${esc(STATUS_LABEL[t.status] || "")}</p>
+        ${t.status !== "past" ? `<p class="trip-kicker">${esc(STATUS_LABEL[t.status] || "")}</p>` : ""}
         <h2>${esc(t.title)}</h2>
-        <p class="trip-who">${esc(who)}</p>
-        ${t.place_name ? `<p class="hint trip-place">${esc(t.place_name)}</p>` : ""}
-        ${drawerDates(t) ? `<p class="hint trip-dates">${esc(drawerDates(t))}</p>` : ""}
+        ${tripMetaHtml(t)}
       </div>
       <div class="drawer-head-actions">
         ${tripMenuHtml(t, edit)}
-        <button class="btn sm ghost close-x" id="closeDrawer" type="button" aria-label="Close trip">Close</button>
+        <button class="btn sm ghost close-x" id="closeDrawer" type="button" aria-label="Close trip">×</button>
       </div>
     </div>
     ${t.summary ? `<p class="trip-summary">${esc(t.summary)}</p>` : ""}
-    ${t.highlights ? `<p class="hint">${esc(t.highlights)}</p>` : ""}
-    ${tripValueLine(t)}
+    ${edit && t.highlights ? `<p class="hint">${esc(t.highlights)}</p>` : ""}
     ${edit ? `<div class="trip-edit-banner">
       <p class="hint">Editing this trip. Forms stay here until you tap Done.</p>
       <div class="row">

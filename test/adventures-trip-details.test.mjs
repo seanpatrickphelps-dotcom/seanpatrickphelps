@@ -10,28 +10,45 @@ const css = readFileSync(join(root, "adventures/adventures.css"), "utf8");
 const js = readFileSync(join(root, "adventures/adventures.js"), "utf8");
 const preview = readFileSync(join(root, "scripts/adventures-preview.mjs"), "utf8");
 
-test("trip details keep a calm layout with photos, stops, and a small menu", () => {
+test("trip details keep a quiet header, stop photos, and a small menu", () => {
   assert.match(js, /function tripBrowseHtml/);
-  assert.match(js, /function tripPhotoStripHtml/);
+  assert.match(js, /function tripUploadedPhotosHtml/);
   assert.match(js, /function tripPlainLinksHtml/);
   assert.match(js, /function tripMenuHtml/);
-  assert.match(js, /trip-values/);
-  assert.match(js, /Open itinerary doc/);
+  assert.match(js, /function tripMetaLine/);
+  assert.match(js, /function tripMetaHtml/);
+  assert.match(css, /\.trip-meta/);
+  assert.match(js, /function stopMediaHtml/);
+  assert.match(js, /t\.status !== "past"/);
+  assert.match(js, /Itinerary/);
   assert.match(js, /View pins on map/);
   assert.match(js, /Graduate to Past/);
   assert.match(js, /Done editing/);
   assert.match(js, /postcardAddressee/);
+  assert.match(js, /aria-label="Close trip">×/);
   assert.doesNotMatch(js, /data-drawer-tab="stops"/);
   assert.doesNotMatch(js, /data-drawer-tab="links"/);
   assert.doesNotMatch(js, /id="drawerTabs"/);
+  assert.doesNotMatch(js, /tripValueLine\(t\)/);
+  assert.doesNotMatch(js, /tripPhotoStripHtml/);
   assert.match(js, /opts\.edit/);
   assert.match(js, /tripBrowseHtml\(trip, \{ edit: false \}\)/);
-  assert.match(css, /\.trip-photo-row/);
+  assert.match(css, /\.trip-meta/);
   assert.match(css, /\.trip-plain-links/);
   assert.match(css, /\.trip-menu/);
   assert.match(css, /\.stop-card\.quiet/);
+  assert.match(css, /\.pin-media-more/);
   assert.match(html, /id="postcardFullDetails"/);
   assert.match(html, /Who went/);
+});
+
+test("normal stop cards hide notes and limit thumbnails until expanded", () => {
+  assert.match(js, /if \(!edit\) \{/);
+  assert.match(js, /const limit = edit \? 0 : 4/);
+  assert.match(js, /data-expand-media/);
+  assert.match(js, /function expandStopMedia/);
+  assert.match(js, /tripMapLinks/);
+  assert.match(js, /isPhotoAlbumLink/);
 });
 
 test("edit-only forms stay out of the normal trip view markup helpers", () => {
@@ -45,7 +62,6 @@ test("edit-only forms stay out of the normal trip view markup helpers", () => {
   assert.match(js, /id="savePhoto"/);
   assert.match(js, /pinMediaFormHtml/);
   assert.match(js, /function tripStopCardHtml/);
-  assert.match(js, /if \(!edit\) \{/);
 });
 
 test("preview sample trip uses fictional South Florida data only", () => {

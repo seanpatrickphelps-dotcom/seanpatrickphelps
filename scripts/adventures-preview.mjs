@@ -59,6 +59,10 @@ async function seedPreviewSouthFloridaSample() {
     { name: "Sample beach resort, Aventura", lat: 25.9614, lng: -80.1404, note: "Pool day and a slow sunset.", media: [
       { caption: "Sample resort pool", preview_label: "Sample pool", is_video: false },
       { caption: "Sample sunset clip", preview_label: "Sample sunset", is_video: true },
+      { caption: "Sample lobby photo", preview_label: "Sample lobby", is_video: false },
+      { caption: "Sample dinner photo", preview_label: "Sample dinner", is_video: false },
+      { caption: "Sample night photo", preview_label: "Sample night", is_video: false },
+      { caption: "Sample morning clip", preview_label: "Sample morning", is_video: true },
     ] },
     { name: "Sample oceanfront hotel, Miami Beach", lat: 25.8178, lng: -80.1228, note: "Walk the beach after breakfast.", media: [
       { caption: "Sample beach morning", preview_label: "Sample beach", is_video: false },
