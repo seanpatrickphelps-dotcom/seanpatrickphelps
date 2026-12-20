@@ -70,6 +70,13 @@ Local preview without touching production data:
 node scripts/adventures-preview.mjs
 ```
 
+The preview can show practice postcard photos if these files exist on the machine, and it never reads photos from the git repo:
+
+- `/tmp/adventures-private/miami-2026-postcard.jpg`
+- `/tmp/adventures-private/washington-2026-postcard.jpg`
+
+Or set `ADVENTURES_PREVIEW_MIAMI_PHOTO` and `ADVENTURES_PREVIEW_WASHINGTON_PHOTO`. Production photos still go in the private `adventures-photos` bucket and are served only through `/api/adventures-photo` after a family login.
+
 Then open `http://127.0.0.1:4173/adventures`. Every family name uses the preview password `preview-pass`.
 
 On a phone, `/adventures` is an installable PWA (`Phelps Adventures`). Add it to the home screen from Safari or Chrome. The service worker caches only the static app shell and never caches `/api/adventures*` responses.

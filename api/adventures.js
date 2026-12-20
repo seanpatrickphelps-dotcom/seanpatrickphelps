@@ -5,7 +5,7 @@
 import {
   canEditEntry, cleanDate, cleanText, cleanTripType, cleanUrl, decoratePlace, defaultVisitStatus,
   inferLinkKind, isAdmin, json, LINK_KINDS, migrationMessage, placePatch, publicMember, readBody,
-  sortPlaces, tripPatch, tripYear,
+  sortPlaces, tripCoverPhoto, tripPatch, tripPostcardAddressee, tripYear,
 } from "../lib/adventures.js";
 import { requireMember } from "../lib/adventures-auth.js";
 import { store } from "../lib/adventures-store.js";
@@ -68,6 +68,8 @@ function decorateTrip(trip, related, byId, me, { brief = false } = {}) {
     voters: votes.map((v) => byId[v.member_id]).filter(Boolean),
     memory_count: memories.length,
     photo_count: photos.length,
+    cover_photo: tripCoverPhoto(photos),
+    addressee: tripPostcardAddressee(trip),
     contributors: contributors.map((cid) => byId[cid]).filter(Boolean),
     created_by_member: byId[trip.created_by] || null,
     places,

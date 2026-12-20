@@ -34,6 +34,81 @@ const TYPES = {
 seedMemoryDemo();
 const hash = await hashPassword("preview-pass");
 for (const member of await store.members()) await store.setPassword(member.id, hash);
+await attachPreviewPracticePhotos();
+
+async function attachPreviewPracticePhotos() {
+  const sean = await store.memberBySlug("sean");
+  const tiffany = await store.memberBySlug("tiffany");
+  const practices = [
+    {
+      photoPath: process.env.ADVENTURES_PREVIEW_MIAMI_PHOTO || "/tmp/adventures-private/miami-2026-postcard.jpg",
+      caption: "South Florida, November 2026",
+      trip: {
+        title: "South Florida",
+        place_name: "Miami & the Everglades, FL",
+        lat: 25.7907, lng: -80.13,
+        status: "past", trip_type: "all_family",
+        start_date: "2026-11-20", end_date: "2026-11-25", target_year: 2026,
+        summary: "Thanksgiving week in South Florida: Miami Beach, Dinner Key, Key Biscayne, and the Everglades.",
+        values: ["sharing", "positive", "love"],
+        created_by: sean.id,
+      },
+      places: [
+        { name: "JW Marriott Turnberry Resort & Tidal Cove, Aventura", lat: 25.9614, lng: -80.1404 },
+        { name: "Fontainebleau Miami Beach", lat: 25.8178, lng: -80.1228 },
+        { name: "Dinner Key Marina, Coconut Grove", lat: 25.7277, lng: -80.2361 },
+        { name: "Key Biscayne, FL", lat: 25.6937, lng: -80.1628 },
+        { name: "Everglades Airboat Tours Miami", lat: 25.7615, lng: -80.502 },
+        { name: "Everglades National Park — Shark Valley", lat: 25.7574, lng: -80.7658 },
+        { name: "Biscayne National Park", lat: 25.49, lng: -80.21 },
+      ],
+      memory: "The boys climbed the alligator statue and made the whole stop feel like a postcard.",
+      day: { day_number: 5, title: "Everglades day", notes: "Airboat, Shark Valley, and a slow ride back toward Miami." },
+    },
+    {
+      photoPath: process.env.ADVENTURES_PREVIEW_WASHINGTON_PHOTO || "/tmp/adventures-private/washington-2026-postcard.jpg",
+      caption: "Washington State, July 2026",
+      trip: {
+        title: "Washington State — Rainier & Olympic",
+        place_name: "Mount Rainier & Olympic National Park, WA",
+        lat: 46.8523, lng: -121.7603,
+        status: "past", trip_type: "all_family",
+        start_date: "2026-07-10", end_date: "2026-07-19", target_year: 2026,
+        summary: "Rainier, Olympic beaches, and a family stop on the roots of a huge driftwood-beach tree.",
+        values: ["healthy", "encouragement", "sharing"],
+        created_by: sean.id,
+      },
+      places: [
+        { name: "Mount Rainier National Park — Paradise & Longmire", lat: 46.7865, lng: -121.7353 },
+        { name: "Ruby Beach & Lake Quinault, Olympic NP", lat: 47.7107, lng: -124.415 },
+        { name: "Hoh Rain Forest (Hall of Mosses), Olympic NP", lat: 47.8609, lng: -123.9348 },
+        { name: "Second Beach & Rialto Beach (Hole-in-the-Wall)", lat: 47.9212, lng: -124.6378 },
+      ],
+      memory: "Everyone found a seat on the roots, with driftwood in front and the tree behind us.",
+      day: { day_number: 9, title: "Olympic coast", notes: "Beach stop, tree roots, and a last look at the Pacific." },
+    },
+  ];
+
+  for (const practice of practices) {
+    if (!existsSync(practice.photoPath)) continue;
+    const trip = await store.insertTrip(practice.trip);
+    for (const [index, place] of practice.places.entries()) {
+      await store.insertPlace({
+        trip_id: trip.id, ...place, note: null, source: "trip",
+        visit_status: "visited", sort_order: index + 1, created_by: sean.id,
+      });
+    }
+    await store.insertMemory({ trip_id: trip.id, member_id: tiffany.id, body: practice.memory });
+    await store.upsertDay({ trip_id: trip.id, ...practice.day });
+    const bytes = readFileSync(practice.photoPath);
+    const storage_path = `${trip.id}/preview-practice.jpg`;
+    await store.savePhotoBytes(storage_path, bytes, "image/jpeg");
+    await store.insertPhoto({
+      trip_id: trip.id, member_id: sean.id, storage_path,
+      caption: practice.caption, content_type: "image/jpeg",
+    });
+  }
+}
 
 function mockRes(nodeRes) {
   return {

@@ -61,4 +61,6 @@ test("mobile app shell has map, trips, parks, add, and a 16px login field", () =
   assert.match(css, /min-height:48px/);
   assert.match(js, /View pins on map/);
   assert.match(html, /Not Yet/);
+  assert.match(html, /id="postcardLayer"/);
+  assert.match(js, /openPostcard/);
 });

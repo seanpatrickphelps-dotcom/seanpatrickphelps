@@ -38,6 +38,7 @@ const state = {
   drawerTab: "stops",
   addMode: "",
   addTripId: null,
+  postcardTripId: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -159,6 +160,7 @@ async function logout() {
   state.expandedTripId = null;
   closeDrawer();
   hidePeek();
+  closePostcard();
   showLogin();
 }
 $("logoutBtn").onclick = logout;
@@ -169,7 +171,10 @@ function setTab(tab) {
   [...$("tabs").children].forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   [...$("bottomNav").children].forEach((b) => b.classList.toggle("on", b.dataset.nav === tab || (tab === "import" || tab === "family") && b.dataset.nav === "add"));
   document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("on", p.id === `panel-${tab}`));
-  if (tab !== "map") hidePeek();
+  if (tab !== "map") {
+    hidePeek();
+    closePostcard();
+  }
   if (tab === "map") refreshMapSize();
   if (tab === "trips") renderMobileTrips();
   if (tab === "parks") renderMobileParks();
@@ -240,6 +245,7 @@ $("mapModes").onclick = (e) => {
   state.mapMode = btn.dataset.mode;
   state.expandedTripId = null;
   hidePeek();
+  closePostcard();
   [...$("mapModes").children].forEach((b) => b.classList.toggle("on", b === btn));
   renderAll();
 };
@@ -254,6 +260,7 @@ $("pinFilters").onclick = (e) => {
 $("resetMap").onclick = () => {
   state.expandedTripId = null;
   hidePeek();
+  closePostcard();
   renderAll();
 };
 $("openExpandedTrip").onclick = () => {
@@ -565,6 +572,188 @@ function hidePeek() {
   state.peek = null;
   $("peekSheet").classList.remove("on");
 }
+
+function storedAttendees(trip) {
+  const raw = trip?.participants ?? trip?.attendees ?? trip?.travelers ?? trip?.who_went;
+  if (raw == null || raw === "") return null;
+  const list = Array.isArray(raw) ? raw : String(raw).split(/\s*(?:,|&|\/|\band\b)\s*/i);
+  const names = [];
+  for (const item of list) {
+    const name = typeof item === "string" ? item.trim() : String(item?.display_name || item?.name || "").trim();
+    if (name && !names.includes(name)) names.push(name);
+  }
+  return names.length ? names : null;
+}
+
+function formatAttendeeNames(names) {
+  const list = (names || []).map((name) => String(name || "").trim()).filter(Boolean);
+  if (!list.length) return "";
+  if (list.length === 1) return list[0];
+  if (list.length === 2) return `${list[0]} & ${list[1]}`;
+  return `${list.slice(0, -1).join(", ")} & ${list[list.length - 1]}`;
+}
+
+function postcardAddressee(trip) {
+  if (trip?.addressee?.label) return trip.addressee;
+  const stored = storedAttendees(trip);
+  if (stored) return { source: "participants", names: stored, label: formatAttendeeNames(stored) };
+  const tripType = trip?.trip_type || "all_family";
+  if (tripType === "couple") return { source: "trip_type", trip_type: tripType, names: [], label: "Sean & Tiffany" };
+  if (tripType === "weekend_holiday") return { source: "trip_type", trip_type: tripType, names: [], label: "Weekend & Holiday" };
+  return { source: "trip_type", trip_type: "all_family", names: [], label: "All Family" };
+}
+
+function postcardSourceNote(trip) {
+  const addressee = postcardAddressee(trip);
+  if (addressee.source === "participants") return "Who went is taken from the names stored on this trip.";
+  return `This trip has no stored attendee list, so the postcard uses the trip type: ${CREW_LABEL[addressee.trip_type] || CREW_LABEL.all_family}.`;
+}
+
+function postcardWhere(trip) {
+  return trip?.place_name || trip?.title || "Place TBD";
+}
+
+function postcardStopsLine(trip) {
+  const names = (trip?.places || []).map((place) => place.name).filter(Boolean);
+  if (!names.length) return postcardWhere(trip);
+  if (names.length <= 3) return names.join(" · ");
+  return `${names.slice(0, 3).join(" · ")} · +${names.length - 3} more`;
+}
+
+function postcardDateLabel(trip) {
+  if (trip?.start_date && trip?.end_date) return `${trip.start_date} – ${trip.end_date}`;
+  if (trip?.start_date) return trip.start_date;
+  if (trip?.year) return String(trip.year);
+  if (trip?.target_season) return trip.target_season;
+  return STATUS_LABEL[trip?.status] || "Adventure";
+}
+
+function postcardCover(trip) {
+  if (trip?.cover_photo?.url) return trip.cover_photo;
+  const photo = (trip?.photos || [])[0];
+  if (!photo) return null;
+  return { id: photo.id, caption: photo.caption || "", url: photo.url || `/api/adventures-photo?id=${photo.id}` };
+}
+
+function renderPostcardPhoto(trip) {
+  const cover = postcardCover(trip);
+  if (cover?.url) {
+    $("postcardPhoto").innerHTML = `<img src="${esc(cover.url)}" alt="${esc(cover.caption || trip.title || "Trip photo")}">`;
+    const img = $("postcardPhoto").querySelector("img");
+    img.onload = () => {
+      $("postcardPhoto").classList.toggle("portrait", img.naturalHeight > img.naturalWidth);
+    };
+    img.onerror = () => {
+      $("postcardPhoto").classList.remove("portrait");
+      $("postcardPhoto").innerHTML = postcardPlaceholderHtml(trip);
+    };
+    return;
+  }
+  $("postcardPhoto").classList.remove("portrait");
+  $("postcardPhoto").innerHTML = postcardPlaceholderHtml(trip);
+}
+
+function postcardPlaceholderHtml(trip) {
+  return `<div class="postcard-placeholder"><div><b>${esc(postcardWhere(trip))}</b><span>No trip photo yet. Add one from the camera roll.</span></div></div>`;
+}
+
+function renderPostcard(trip) {
+  if (!trip) return;
+  const addressee = postcardAddressee(trip);
+  $("postcardTitle").textContent = trip.title || "Adventure";
+  $("postcardNote").textContent = trip.summary || trip.highlights || "Wish you were here.";
+  $("postcardMeta").textContent = [STATUS_LABEL[trip.status], CREW_LABEL[trip.trip_type] || CREW_LABEL.all_family, postcardDateLabel(trip)].filter(Boolean).join(" · ");
+  $("postcardWho").textContent = addressee.label;
+  $("postcardWhere").textContent = postcardWhere(trip);
+  $("postcardStops").textContent = postcardStopsLine(trip);
+  $("postcardSource").textContent = postcardSourceNote(trip);
+  $("postcardPostmark").innerHTML = `${esc(postcardWhere(trip).split(",")[0])}<br>${esc(postcardDateLabel(trip))}`;
+  $("postcardStopsBtn").textContent = (trip.places || []).length > 1 ? "Show stops on the map" : "Show this pin on the map";
+  renderPostcardPhoto(trip);
+}
+
+async function openPostcard(id) {
+  const listed = state.trips.find((trip) => Number(trip.id) === Number(id));
+  if (!listed) return;
+  hidePeek();
+  closeDrawer();
+  state.postcardTripId = listed.id;
+  renderPostcard(listed);
+  $("postcardLayer").classList.remove("hidden");
+  document.body.classList.add("postcard-open");
+  $("postcardClose").focus();
+  try {
+    const data = await api("/api/adventures?id=" + listed.id);
+    if (Number(state.postcardTripId) !== Number(listed.id)) return;
+    state.trip = data.trip;
+    const merged = { ...listed, ...data.trip, cover_photo: postcardCover(data.trip) || listed.cover_photo };
+    const index = state.trips.findIndex((trip) => Number(trip.id) === Number(listed.id));
+    if (index >= 0) state.trips[index] = { ...state.trips[index], ...merged };
+    renderPostcard(merged);
+  } catch {
+    // Keep the list payload on the postcard if the detail request fails.
+  }
+}
+
+function closePostcard() {
+  state.postcardTripId = null;
+  const layer = $("postcardLayer");
+  if (layer) layer.classList.add("hidden");
+  document.body.classList.remove("postcard-open");
+}
+
+$("postcardClose").onclick = (e) => {
+  e.stopPropagation();
+  closePostcard();
+};
+$("postcardScrim").onclick = closePostcard;
+$("postcardStopsBtn").onclick = (e) => {
+  e.stopPropagation();
+  const id = state.postcardTripId;
+  closePostcard();
+  if (id) expandTrip(id);
+};
+function openPostcardTrip() {
+  const id = state.postcardTripId;
+  const trip = state.trips.find((item) => Number(item.id) === Number(id)) || state.trip;
+  closePostcard();
+  if (!id) return;
+  const section = (trip?.photo_count || trip?.photos?.length) ? "photos" : "memories";
+  openTrip(id, { section });
+}
+$("postcardDetailsBtn").onclick = (e) => {
+  e.stopPropagation();
+  openPostcardTrip();
+};
+$("postcardCard").onclick = (e) => {
+  if (e.target.closest("button, label, input, a")) return;
+  openPostcardTrip();
+};
+$("postcardCard").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    openPostcardTrip();
+  }
+});
+$("postcardPhotoFile").onchange = async () => {
+  const file = $("postcardPhotoFile").files[0];
+  const tripId = state.postcardTripId;
+  $("postcardPhotoFile").value = "";
+  if (!file || !tripId) return;
+  try {
+    const compressed = await compressImage(file);
+    await api("/api/adventures-photo", { method: "POST", body: JSON.stringify({
+      trip_id: tripId, caption: "", content_type: compressed.type, data_base64: compressed.data,
+    }) });
+    await refresh();
+    openPostcard(tripId);
+  } catch (err) {
+    alert(err.message);
+  }
+};
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && state.postcardTripId) closePostcard();
+});
 $("peekHandle").onclick = () => { if (state.peek?.onOpen) state.peek.onOpen(); };
 $("peekBody").onclick = (e) => {
   const open = e.target.closest("[data-peek-open]");
@@ -596,10 +785,9 @@ function renderTripPins() {
     if (lat == null || lng == null) return;
     const crew = trip.trip_type || "all_family";
     const color = pinColor(trip.status);
-    const html = crew === "couple" ? `<span style="color:${color}">♥</span>` : `<span style="background:${color}"></span>`;
+    const html = crew === "couple" ? `<span data-trip="${trip.id}" style="color:${color}">♥</span>` : `<span data-trip="${trip.id}" style="background:${color}"></span>`;
     addMarker(lat, lng, L.divIcon({ className: `map-pin ${crew}`, html, iconSize: [22, 22], iconAnchor: [11, 11] }), `${trip.title} · ${CREW_LABEL[crew] || CREW_LABEL.all_family}`, () => {
-      expandTrip(trip.id);
-      showPeek(tripPeekHtml(trip), () => openTrip(trip.id));
+      openPostcard(trip.id);
     });
     bounds.push([lat, lng]);
   });
@@ -640,10 +828,8 @@ function renderAllPins() {
         L.divIcon({ className: `status-pin ${status}`, html: `<span></span>`, iconSize: [22, 22], iconAnchor: [11, 11] }),
         `${stop.name} · ${trip.title}`,
         () => {
-          expandTrip(trip.id);
-          showPeek(tripPeekHtml(trip), () => openTrip(trip.id));
+          openPostcard(trip.id);
         },
-        stopPopup(trip, stop),
       );
       bounds.push([stop.lat, stop.lng]);
     });
@@ -682,7 +868,7 @@ function openPark(id, opts = {}) {
     showPeek(`<h2>${esc(park.name)}</h2><p class="hint">${esc(park.full_name)} · ${esc(park.state)} · ${parkStatusLabel(park)}</p>
       ${tripId ? `<button class="btn sm" data-peek-open type="button">Open linked trip</button>` : `<p class="hint">No linked trip yet.</p>`}`,
     () => { if (tripId) openTrip(tripId, { expand: true }); });
-    if (!isPhone() && tripId) expandTrip(tripId);
+    if (!isPhone() && tripId) openPostcard(tripId);
   }, 80);
 }
 
@@ -722,6 +908,7 @@ async function openTrip(id, opts = {}) {
   state.trip = data.trip;
   if (opts.expand) expandTrip(data.trip.id);
   hidePeek();
+  closePostcard();
   const t = data.trip;
   const tab = opts.section || state.drawerTab || "stops";
   state.drawerTab = tab;
@@ -923,7 +1110,10 @@ function closeDrawer() {
   $("drawer").classList.remove("on");
   $("backdrop").classList.remove("on");
 }
-$("backdrop").onclick = closeDrawer;
+$("backdrop").onclick = () => {
+  closeDrawer();
+  closePostcard();
+};
 
 let drawerTouchY = null;
 $("drawer").addEventListener("touchstart", (e) => { drawerTouchY = e.changedTouches[0].clientY; }, { passive: true });
