@@ -201,5 +201,6 @@ test("place status migration and map modes stay private", () => {
   assert.match(ui, /National Parks/);
   assert.match(ui, /All Pins/);
   assert.match(ui, /Back to all trips/);
+  assert.match(ui, /id="postcardLayer"/);
   assert.match(robots, /Disallow: \/adventures/);
 });

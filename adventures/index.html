@@ -15,7 +15,7 @@
 <link rel="icon" href="/adventures/icon-192.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..500&family=Hanken+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..500&family=Hanken+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/adventures/adventures.css">
 </head>
@@ -255,6 +255,80 @@
   <button class="peek-handle" id="peekHandle" type="button" aria-label="Open trip details"></button>
   <div id="peekBody"></div>
 </aside>
+
+<div class="postcard-layer hidden" id="postcardLayer" role="dialog" aria-modal="true" aria-labelledby="postcardMiniTitle">
+  <button class="postcard-scrim" id="postcardScrim" type="button" aria-label="Close postcard and return to the map"></button>
+  <article class="postcard postcard-mini" id="postcardCard" tabindex="0" role="link" aria-label="Open the full postcard">
+    <button class="postcard-close" id="postcardClose" type="button" aria-label="Close postcard">Close</button>
+    <div class="postcard-photo" id="postcardPhoto"></div>
+    <div class="postcard-mini-body">
+      <div class="postcard-marks" aria-hidden="true">
+        <div class="postcard-postmark" id="postcardPostmark"></div>
+        <div class="postcard-stamp">
+          <span>Phelps</span>
+          <b>USA</b>
+          <small>Adventures</small>
+        </div>
+      </div>
+      <h2 id="postcardMiniTitle"></h2>
+      <p class="postcard-mini-who" id="postcardMiniWho"></p>
+      <p class="postcard-mini-where" id="postcardMiniWhere"></p>
+      <p class="postcard-open-hint">Tap this postcard for the itinerary, memories, and photo albums.</p>
+    </div>
+    <div class="postcard-actions">
+      <button class="btn sm" id="postcardStopsBtn" type="button">Show stops on the map</button>
+    </div>
+  </article>
+</div>
+
+<div class="postcard-full hidden" id="postcardFull" role="dialog" aria-modal="true" aria-labelledby="postcardTitle">
+  <div class="postcard-full-bar">
+    <button class="btn sm ghost" id="postcardFullClose" type="button">Back to map</button>
+    <button class="btn sm" id="postcardFullStopsBtn" type="button">Show stops on the map</button>
+  </div>
+  <article class="postcard postcard-large" id="postcardFullCard">
+    <div class="postcard-photo" id="postcardFullPhoto"></div>
+    <div class="postcard-body">
+      <div class="postcard-message">
+        <div class="mono">Phelps Adventures</div>
+        <h2 id="postcardTitle"></h2>
+        <p class="postcard-note" id="postcardNote"></p>
+        <p class="postcard-meta" id="postcardMeta"></p>
+      </div>
+      <div class="postcard-address">
+        <div class="postcard-marks" aria-hidden="true">
+          <div class="postcard-postmark" id="postcardFullPostmark"></div>
+          <div class="postcard-stamp">
+            <span>Phelps</span>
+            <b>USA</b>
+            <small>Adventures</small>
+          </div>
+        </div>
+        <div class="postcard-lines">
+          <div class="postcard-line">
+            <span>Who went</span>
+            <strong id="postcardWho"></strong>
+          </div>
+          <div class="postcard-line">
+            <span>Where</span>
+            <strong id="postcardWhere"></strong>
+          </div>
+          <div class="postcard-line">
+            <span>Stops</span>
+            <strong id="postcardStops"></strong>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="postcard-actions">
+      <label class="btn sm ghost postcard-add-photo" id="postcardAddPhotoLabel">
+        Add a photo
+        <input id="postcardPhotoFile" type="file" accept="image/*">
+      </label>
+    </div>
+  </article>
+  <div class="postcard-full-details" id="postcardFullDetails"></div>
+</div>
 
 <div class="backdrop" id="backdrop"></div>
 <aside class="drawer" id="drawer"></aside>
