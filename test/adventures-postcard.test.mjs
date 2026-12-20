@@ -107,12 +107,15 @@ test("map postcard markup keeps privacy, parks, all pins, and stop expansion", (
   assert.match(css, /\.postcard-stamp/);
   assert.match(css, /\.postcard-postmark/);
   assert.match(css, /\.postcard-mini/);
-  assert.match(css, /object-fit:contain/);
+  assert.match(css, /object-fit:cover/);
+  assert.match(css, /object-position:center 46%/);
+  assert.doesNotMatch(html, /no stored attendee list/);
+  assert.doesNotMatch(js, /no stored attendee list/);
   assert.match(css, /rotate\(-5deg\)/);
   assert.match(css, /Caveat/);
   assert.match(js, /openPostcard\(trip\.id\)/);
   assert.match(js, /Show stops on the map/);
   assert.match(js, /function expandTrip/);
-  assert.match(js, /no stored attendee list/);
+  assert.match(js, /trip_type/);
   assert.match(robots, /Disallow: \/adventures/);
 });

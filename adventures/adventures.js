@@ -603,12 +603,6 @@ function postcardAddressee(trip) {
   return { source: "trip_type", trip_type: "all_family", names: [], label: "All Family" };
 }
 
-function postcardSourceNote(trip) {
-  const addressee = postcardAddressee(trip);
-  if (addressee.source === "participants") return "Who went is taken from the names stored on this trip.";
-  return `This trip has no stored attendee list, so the postcard uses the trip type: ${CREW_LABEL[addressee.trip_type] || CREW_LABEL.all_family}.`;
-}
-
 function postcardWhere(trip) {
   return trip?.place_name || trip?.title || "Place TBD";
 }
@@ -690,7 +684,6 @@ function renderPostcard(trip) {
   $("postcardWho").textContent = addressee.label;
   $("postcardWhere").textContent = postcardWhere(trip);
   $("postcardStops").textContent = postcardStopsLine(trip);
-  $("postcardSource").textContent = postcardSourceNote(trip);
   $("postcardFullPostmark").innerHTML = postmark;
   $("postcardFullStopsBtn").textContent = stopsLabel;
   renderPostcardPhoto(trip, "postcardFullPhoto");
