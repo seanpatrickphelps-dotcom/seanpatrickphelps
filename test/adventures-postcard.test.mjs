@@ -97,7 +97,7 @@ test("map postcard markup keeps privacy, parks, all pins, and stop expansion", (
   assert.match(html, /id="postcardFull"/);
   assert.match(html, /Who went/);
   assert.match(html, /Show stops on the map/);
-  assert.match(html, /Tap this postcard for the itinerary, memories, and photo albums/);
+  assert.match(html, /Tap this postcard for photos, stops, and albums/);
   assert.match(html, /Add a photo/);
   assert.match(html, /Back to map/);
   assert.match(js, /openPostcardFull/);

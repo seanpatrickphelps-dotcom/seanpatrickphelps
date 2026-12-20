@@ -99,10 +99,34 @@ main{flex:1;padding:12px 16px 96px}
 .status{display:inline-flex;align-items:center;border-radius:999px;padding:3px 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#fff}
 .status.past{background:var(--teton)}.status.upcoming{background:var(--glacier)}.status.idea{background:var(--zion)}
 
-.drawer{position:fixed;inset:auto 0 0 0;max-height:88dvh;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -20px 50px rgba(23,33,31,.2);z-index:1200;transform:translateY(110%);transition:transform .22s ease;overflow:auto;padding:16px 16px calc(24px + var(--safe-bottom))}
+.drawer{position:fixed;inset:auto 0 0 0;max-height:88dvh;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -20px 50px rgba(23,33,31,.2);z-index:1200;transform:translateY(110%);transition:transform .22s ease;overflow:auto;overflow-x:hidden;padding:16px 16px calc(24px + var(--safe-bottom))}
 .drawer.on{transform:none}
 .drawer-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.drawer-head-actions{display:flex;gap:6px;align-items:flex-start;flex:0 0 auto}
 .drawer h2{font-family:'Fraunces',serif;margin:4px 0;font-size:30px;font-weight:550}
+.trip-kicker{margin:0;color:var(--slate);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.trip-who{margin:0 0 4px;color:var(--night);font-size:15px}
+.trip-summary{margin:12px 0 0;line-height:1.45}
+.trip-values{margin:8px 0 0;color:var(--slate);font-size:13px;line-height:1.4}
+.trip-media-block{margin-top:14px}
+.trip-photo-row{margin:0 0 8px}
+.trip-photo-row button,.trip-photo-row img,.trip-photo-row .pin-media-fallback{width:96px;height:96px}
+.trip-plain-links{margin:4px 0 0}
+.trip-plain-links p{margin:4px 0}
+.trip-plain-links a{color:var(--glacier);font-weight:600}
+.trip-place,.trip-dates{margin:0}
+.trip-menu-wrap{position:relative}
+.trip-menu-btn{min-width:44px;padding:0 12px;font-size:22px;line-height:1}
+.trip-menu-wrap .apple-menu.trip-menu{left:auto;right:0;top:calc(100% + 6px);min-width:200px;width:max-content;max-width:min(240px,calc(100vw - 32px))}
+.drawer,.postcard-full-details,.trip-media-block,.postcard-full-details .section{min-width:0;max-width:100%}
+.trip-photo-row,.pin-media{max-width:100%}
+.trip-menu .apple-menu-item{font-weight:600}
+.trip-edit-banner{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.trip-edit-forms input,.trip-edit-forms textarea,.trip-edit-forms .btn,.section .pin-media-form{margin-top:8px}
+.trip-quiet-section .memory.quiet,.memory.quiet{background:transparent;border:0;border-radius:0;padding:8px 0;margin:0;border-bottom:1px solid var(--line)}
+.stop-card.quiet{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;margin:0}
+.stop-card.quiet:last-child,.memory.quiet:last-of-type{border-bottom:0}
+.stop-card.quiet .hint{margin:4px 0 0}
 .backdrop{position:fixed;inset:0;background:rgba(23,33,31,.28);z-index:1100;opacity:0;pointer-events:none;transition:opacity .2s}
 .backdrop.on{opacity:1;pointer-events:auto}
 .section{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
@@ -360,12 +384,10 @@ body.postcard-open .peek{display:none !important}
   .peek h2{font-family:'Fraunces',serif;font-size:22px;margin:4px 0}
   .drawer{inset:0;max-height:none;border-radius:0;padding:calc(12px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));transform:translateY(110%)}
   .drawer.on{transform:none}
-  .drawer-tabs{display:flex;gap:6px;overflow:auto;margin:12px 0 4px;-webkit-overflow-scrolling:touch}
-  .drawer-tabs button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;min-height:40px;padding:0 12px}
-  .drawer-tabs button.on{background:var(--night);color:var(--snow);border-color:var(--night)}
-  .drawer .section[data-drawer-pane]{display:none;border-top:0;padding-top:8px}
-  .drawer .section[data-drawer-pane].on{display:block}
+  .drawer-tabs{display:none}
   .close-x{min-width:44px;min-height:44px;border-radius:50%;padding:0}
+  .trip-photo-row button,.trip-photo-row img{width:88px;height:88px}
+  .trip-menu{max-width:min(240px,calc(100vw - 32px))}
   .grid2{grid-template-columns:1fr}
   .modal{padding:0;place-items:end stretch}
   .sheet{width:100%;max-height:94dvh;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + var(--safe-bottom))}
