@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -197,22 +197,10 @@ test("weekend and holiday trips stay in the unfiltered family list", async () =>
   assert.equal(weekend.title, "Holiday weekend with cousins");
 });
 
-test("Sean Only import file lists sections 1, 2, and 4 without inserting production rows", () => {
-  const data = JSON.parse(readFileSync(join(root, "supabase/imports/sean_only_trips.json"), "utf8"));
-  assert.equal(data.trip_type, "sean_only");
-  assert.equal(data.insert_into_production, false);
-  assert.ok(data.ready_to_import.length > 0);
-  assert.ok(data.ready_to_import.every((trip) => trip.start_date && trip.end_date && trip.trip_type === "sean_only"));
-  assert.equal(data.ready_to_import.some((trip) => /section 3|uncertain/i.test(trip.notes || "")), false);
-  assert.equal(data.ready_to_import.some((trip) => /Canc[uú]n/i.test(`${trip.title} ${trip.place_name}`)), false);
-  assert.equal(data.ready_to_import.some((trip) => /Waterloo/i.test(`${trip.title} ${trip.place_name}`)), false);
-  assert.equal(data.ready_to_import.some((trip) => trip.place_name === "Northwest Arkansas / Crawford County, AR" && trip.start_date === "2026-11-13" && trip.end_date === "2026-11-15"), true);
-  assert.equal(data.ready_to_import.some((trip) => trip.place_name === "Denver / Morrison, CO" && trip.start_date === "2018-07-09" && trip.end_date === "2018-07-12"), true);
-  assert.equal(data.counts.ready_to_import, 74);
-  assert.equal((data.excluded_trips || []).some((trip) => trip.place_name === "Waterloo, IA" && trip.who === "dad_son"), true);
-  const pendingText = JSON.stringify(data.pending_exact_dates);
-  assert.match(pendingText, /Wichita/);
-  assert.match(pendingText, /Phoenix/);
-  assert.match(pendingText, /missing_exact_dates/);
-  assert.equal(data.pending_exact_dates.every((row) => row.missing_exact_dates === true), true);
+test("public repository does not ship a Sean Only trip import list", () => {
+  assert.equal(existsSync(join(root, "supabase/imports/sean_only_trips.json")), false);
+  assert.equal(existsSync(join(root, "supabase/imports/sean_only_trips.md")), false);
+  const setup = readFileSync(join(root, "supabase/ADVENTURES_SETUP.md"), "utf8");
+  assert.equal(setup.includes("sean_only_trips.json"), false);
+  assert.equal(setup.includes("sean_only_trips.md"), false);
 });
