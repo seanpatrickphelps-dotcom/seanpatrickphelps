@@ -9,6 +9,7 @@ import { seedMemoryDemo, store } from "../lib/adventures-store.js";
 import { handleAuth } from "../lib/adventures-auth.js";
 import adventures from "../api/adventures.js";
 import photo from "../api/adventures-photo.js";
+import placeMedia from "../api/adventures-place-media.js";
 import importHandler from "../api/adventures-import.js";
 
 process.env.ADVENTURES_MEMORY = "1";
@@ -149,6 +150,7 @@ const server = createServer(async (req, res) => {
     const fakeRes = mockRes(res);
     if (url.pathname === "/api/adventures-auth") return handleAuth(fakeReq, fakeRes);
     if (url.pathname === "/api/adventures-photo") return photo(fakeReq, fakeRes);
+    if (url.pathname === "/api/adventures-place-media") return placeMedia(fakeReq, fakeRes);
     if (url.pathname === "/api/adventures-import") return importHandler(fakeReq, fakeRes);
     if (url.pathname === "/api/adventures") return adventures(fakeReq, fakeRes);
     res.statusCode = 404;

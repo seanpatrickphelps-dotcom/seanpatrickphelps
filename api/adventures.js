@@ -3,8 +3,8 @@
 // GET  /api/adventures?geocode=        -> place search (auth required)
 // POST /api/adventures                 -> { action, ... }
 import {
-  canEditEntry, canSeeSoloTrips, cleanDate, cleanText, cleanTripType, cleanUrl, decoratePlace, defaultVisitStatus,
-  inferLinkKind, isAdmin, json, LINK_KINDS, migrationMessage, placePatch, publicMember, readBody,
+  attachPlaceMedia, canEditEntry, canSeeSoloTrips, cleanDate, cleanText, cleanTripType, cleanUrl, decoratePlace, defaultVisitStatus,
+  inferLinkKind, isAdmin, json, LINK_KINDS, migrationMessage, placeMediaPatch, placePatch, publicMember, publicPlaceMedia, readBody,
   soloWriteDenied, sortPlaces, tripCoverPhoto, tripPatch, tripPostcardAddressee, tripVisibleTo, tripYear,
   visibleTrips,
 } from "../lib/adventures.js";
@@ -32,6 +32,7 @@ function relatedForTripIds(related, tripIds) {
     days: keep(related.days),
     photos: keep(related.photos),
     links: keep(related.links),
+    placeMedia: keep(related.placeMedia),
     votes: keep(related.votes),
     comments: keep(related.comments),
   };
@@ -81,8 +82,12 @@ function denySoloWrite(member, tripType, existingTrip, res) {
 
 function decorateTrip(trip, related, byId, me, { brief = false } = {}) {
   const id = Number(trip.id);
-  const places = sortPlaces(related.places.filter((p) => Number(p.trip_id) === id))
-    .map((place, index) => decoratePlace(place, trip, index));
+  const places = attachPlaceMedia(
+    sortPlaces(related.places.filter((p) => Number(p.trip_id) === id))
+      .map((place, index) => decoratePlace(place, trip, index)),
+    related.placeMedia || [],
+    { previewLimit: brief ? 8 : 0 },
+  );
   const memories = related.memories.filter((p) => Number(p.trip_id) === id).map((m) => ({ ...m, author: byId[m.member_id] || null }));
   const days = related.days.filter((p) => Number(p.trip_id) === id).sort((a, b) => a.day_number - b.day_number);
   const photos = related.photos.filter((p) => Number(p.trip_id) === id).map((p) => ({
@@ -277,6 +282,29 @@ async function postAdventures(req, res, member) {
     if (!existing) return json(res, 404, { error: "That stop is gone." });
     if (!(await visibleTripOr404(existing.trip_id, member, res))) return;
     await store.deletePlace(existing.id);
+    return json(res, 200, { ok: true });
+  }
+  if (action === "place-media") {
+    const place = await store.placeById(body.place_id);
+    if (!place) return json(res, 404, { error: "That stop is gone." });
+    const trip = await visibleTripOr404(place.trip_id, member, res);
+    if (!trip) return;
+    const { patch, error } = placeMediaPatch(body);
+    if (error) return json(res, 400, { error });
+    const saved = await store.insertPlaceMedia({
+      trip_id: trip.id,
+      place_id: place.id,
+      member_id: member.id,
+      ...patch,
+    });
+    return json(res, 200, { media: publicPlaceMedia(saved) });
+  }
+  if (action === "delete-place-media") {
+    const existing = await store.placeMediaById(body.id);
+    if (!existing) return json(res, 404, { error: "That pin photo is gone." });
+    if (!(await visibleTripOr404(existing.trip_id, member, res))) return;
+    if (!canEditEntry(member, existing.member_id)) return json(res, 403, { error: "You can remove your own pin photos." });
+    await store.deletePlaceMedia(existing.id);
     return json(res, 200, { ok: true });
   }
   return json(res, 400, { error: "Unknown action." });
