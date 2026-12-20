@@ -205,7 +205,11 @@ test("Sean Only import file lists sections 1, 2, and 4 without inserting product
   assert.ok(data.ready_to_import.every((trip) => trip.start_date && trip.end_date && trip.trip_type === "sean_only"));
   assert.equal(data.ready_to_import.some((trip) => /section 3|uncertain/i.test(trip.notes || "")), false);
   assert.equal(data.ready_to_import.some((trip) => /Canc[uú]n/i.test(`${trip.title} ${trip.place_name}`)), false);
+  assert.equal(data.ready_to_import.some((trip) => /Waterloo/i.test(`${trip.title} ${trip.place_name}`)), false);
   assert.equal(data.ready_to_import.some((trip) => trip.place_name === "Northwest Arkansas / Crawford County, AR" && trip.start_date === "2026-11-13" && trip.end_date === "2026-11-15"), true);
+  assert.equal(data.ready_to_import.some((trip) => trip.place_name === "Denver / Morrison, CO" && trip.start_date === "2018-07-09" && trip.end_date === "2018-07-12"), true);
+  assert.equal(data.counts.ready_to_import, 74);
+  assert.equal((data.excluded_trips || []).some((trip) => trip.place_name === "Waterloo, IA" && trip.who === "dad_son"), true);
   const pendingText = JSON.stringify(data.pending_exact_dates);
   assert.match(pendingText, /Wichita/);
   assert.match(pendingText, /Phoenix/);

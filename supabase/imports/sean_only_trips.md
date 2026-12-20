@@ -7,6 +7,7 @@ Do **not** insert these trips into production until the Sean Only privacy change
 - Do not apply `supabase/migrations/20261220_adventures_trip_who.sql` from this PR
 - Do not import section 3 uncertain trips or section 5 excluded trips
 - Cancún, Mexico, Oct 3–7, 2012 is **not** included. Sean said that trip was Sean and Tiff. This file does not add it as a couple trip either.
+- Waterloo, IA, Jul 31–Aug 1, 2026 is **not** included. Sean said that trip was Sean, Luca, and Ezra, which matches Dad & Son. It has not been added to the production database.
 
 Machine-readable list: `supabase/imports/sean_only_trips.json`
 
@@ -14,18 +15,20 @@ Machine-readable list: `supabase/imports/sean_only_trips.json`
 
 | Group | Count | Dates |
 | --- | ---: | --- |
-| Ready to import, exact dates | 73 | Present |
+| Ready to import, exact dates | 74 | Present |
 | Pending exact dates | 88 | Missing; not invented |
-| Listed total | 161 | |
+| Listed total | 162 | |
 
-Ready trips: sections 1, 2, and 4 with exact dates, plus Northwest Arkansas / Crawford County, AR, Nov 13–15, 2026.
+Ready trips: sections 1, 2, and 4 with exact dates, plus Northwest Arkansas / Crawford County, AR, Nov 13–15, 2026, and Denver / Morrison, CO, Jul 9–12, 2018.
 
 Pending trips: Phoenix visits without exact days, plus Wichita (30), Lincoln (24), Omaha (8), and Manhattan, KS (6). Timeline files `travel_windows.json` and `unmatched_dest_clusters.json` were not available on this machine.
 
 ## Additional confirmation
 
 - Include: Northwest Arkansas / Crawford County, AR, Nov 13–15, 2026, Sean solo
+- Include: Denver / Morrison, CO, Jul 9–12, 2018, Sean only for work
 - Exclude: Cancún, Mexico, Oct 3–7, 2012, Sean and Tiff
+- Exclude from Sean Only: Waterloo, IA, Jul 31–Aug 1, 2026, Sean, Luca, and Ezra. This is a Dad & Son trip and has not been added.
 
 ## Phoenix note
 

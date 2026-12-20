@@ -9,7 +9,8 @@
     4
   ],
   "additional_confirmed": [
-    "Northwest Arkansas / Crawford County, AR, Nov 13–15, 2026"
+    "Northwest Arkansas / Crawford County, AR, Nov 13–15, 2026",
+    "Denver / Morrison, CO, Jul 9–12, 2018"
   ],
   "excluded_sections": [
     3,
@@ -22,19 +23,28 @@
       "start_date": "2012-10-03",
       "end_date": "2012-10-07",
       "reason": "Sean confirmed Cancun 2012 was Sean and Tiff. It is not a Sean Only trip and is not added here as a couple trip."
+    },
+    {
+      "title": "Waterloo, IA",
+      "place_name": "Waterloo, IA",
+      "start_date": "2026-07-31",
+      "end_date": "2026-08-01",
+      "who": "dad_son",
+      "reason": "Sean confirmed Waterloo 2026 was Sean, Luca, and Ezra. That matches Dad & Son. It is not a Sean Only trip and has not been added to the production database."
     }
   ],
   "timeline_files_available": false,
   "notes": [
     "Reviewable import only. Do not insert these trips until the Sean Only privacy change is approved and live.",
-    "Section 3 uncertain trips and section 5 excluded trips are omitted, except Sean later confirmed Northwest Arkansas / Crawford County, AR, Nov 13–15, 2026 is Sean solo.",
+    "Section 3 uncertain trips and section 5 excluded trips are omitted, except Sean later confirmed Northwest Arkansas / Crawford County, AR, Nov 13–15, 2026 is Sean solo and Denver / Morrison, CO, Jul 9–12, 2018 is Sean only for work.",
     "Cancún, Mexico, Oct 3–7, 2012 is excluded because Sean said it was Sean and Tiff.",
+    "Waterloo, IA, Jul 31–Aug 1, 2026 is excluded from Sean Only because Sean said it was Sean, Luca, and Ezra. It is a Dad & Son trip and has not been added.",
     "Repeated visits stay as separate trips when exact dates are known."
   ],
   "counts": {
-    "ready_to_import": 73,
+    "ready_to_import": 74,
     "pending_exact_dates": 88,
-    "listed_total": 161
+    "listed_total": 162
   },
   "ready_to_import": [
     {
@@ -767,6 +777,17 @@
       "status": "past",
       "trip_type": "sean_only",
       "notes": "Sean confirmed on Dec 20, 2026 that NW Arkansas 2026 is Sean solo."
+    },
+    {
+      "section": "sean-confirmed",
+      "title": "Denver / Morrison, CO",
+      "place_name": "Denver / Morrison, CO",
+      "start_date": "2018-07-09",
+      "end_date": "2018-07-12",
+      "target_year": 2018,
+      "status": "past",
+      "trip_type": "sean_only",
+      "notes": "Sean confirmed on Dec 20, 2026 that Denver 2018 is Sean only for work."
     }
   ],
   "pending_exact_dates": [
