@@ -75,6 +75,8 @@ test("trips view replaces chip rows with an accessible What Who When menu", () =
   assert.match(js, /state.tripWhen/);
   assert.match(css, /\.apple-menu/);
   assert.match(css, /backdrop-filter:blur/);
+  assert.doesNotMatch(css, /\.apple-menu-years\{[^}]*max-height:168px/);
+  assert.match(js, /fitTripFilterMenu/);
   const sql = readFileSync(join(root, "supabase/migrations/20261220_adventures_trip_who.sql"), "utf8");
   assert.match(sql, /dad_son/);
   assert.match(sql, /mom_son/);

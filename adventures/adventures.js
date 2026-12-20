@@ -370,11 +370,22 @@ function syncTripFilterChrome() {
   if (clear) clear.classList.toggle("hidden", !tripFiltersActive());
 }
 
+function fitTripFilterMenu() {
+  const menu = $("tripFilterMenu");
+  const btn = $("tripFilterBtn");
+  if (!menu || !btn || menu.classList.contains("hidden")) return;
+  const rect = btn.getBoundingClientRect();
+  const bottomPad = isPhone() ? 84 : 20;
+  const available = Math.max(220, window.innerHeight - rect.bottom - bottomPad);
+  menu.style.maxHeight = `${available}px`;
+}
+
 function openTripFilterMenu() {
   state.tripFilterOpen = true;
   renderTripFilterMenu();
   $("tripFilterMenu").classList.remove("hidden");
   syncTripFilterChrome();
+  fitTripFilterMenu();
   const first = $("tripFilterMenu").querySelector("[role='menuitemradio'], [role='menuitem']");
   if (first) first.focus();
 }
@@ -396,6 +407,7 @@ function setTripFilter(group, value) {
   if (group === "when") state.tripWhen = String(state.tripWhen) === String(value) ? "" : String(value);
   renderTripFilterMenu();
   renderMobileTrips();
+  fitTripFilterMenu();
   const selected = $("tripFilterMenu")?.querySelector(`[data-filter-group="${group}"][data-filter-value="${CSS.escape(String(value))}"]`);
   if (selected) selected.focus();
 }
@@ -627,7 +639,7 @@ function ensureMap() {
   window.addEventListener("resize", () => {
     refreshMapSize();
     if (!isPhone() && ["parks", "add"].includes(state.tab)) setTab("map");
-    if (state.tripFilterOpen) closeTripFilterMenu();
+    if (state.tripFilterOpen) fitTripFilterMenu();
   });
 }
 
