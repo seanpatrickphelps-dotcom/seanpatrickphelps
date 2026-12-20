@@ -18,6 +18,12 @@ Then, when you are ready to store Dad & Son, Mom & Son, or Sean-only Solo trips,
 
 `supabase/migrations/20261220_adventures_trip_who.sql`
 
+When you are ready for stop pins to show Google Photos items, run:
+
+`supabase/migrations/20261220_adventures_place_media.sql`
+
+That file only creates `adventures_place_media`. It stores album item references, not photo or video files. Originals stay in Google Photos. Do not put family album mappings in this public repository. The app still works if that file has not been run yet: pins simply show no album items.
+
 That file only widens the `trip_type` check. It does not reclassify or delete existing trips. The Trips filter menu works before that file is run; Dad & Son, Mom & Son, and Solo simply match no current records.
 
 That file:
@@ -83,6 +89,8 @@ The preview can show practice postcard photos if these files exist on the machin
 - `/tmp/adventures-private/washington-2026-postcard.jpg`
 
 Or set `ADVENTURES_PREVIEW_MIAMI_PHOTO` and `ADVENTURES_PREVIEW_WASHINGTON_PHOTO`. Production photos still go in the private `adventures-photos` bucket and are served only through `/api/adventures-photo` after a family login.
+
+Pin photos and videos from a Google Photos shared album are served through `/api/adventures-place-media` after a family login. The preview uses sample drawings, not family album files.
 
 Then open `http://127.0.0.1:4173/adventures`. Every family name uses the preview password `preview-pass`.
 

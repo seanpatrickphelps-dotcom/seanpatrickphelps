@@ -704,8 +704,68 @@ function addMarker(lat, lng, icon, tooltip, onClick, popup) {
   return marker;
 }
 
+function pinMediaList(stop) {
+  return Array.isArray(stop?.media) ? stop.media : [];
+}
+
+function pinMediaHtml(stop, { limit = 8 } = {}) {
+  const media = pinMediaList(stop);
+  if (!media.length) return "";
+  const shown = media.slice(0, limit);
+  const extra = (stop.media_count || media.length) - shown.length;
+  return `<div class="pin-media" data-pin-media-strip="${stop.id}">
+    ${shown.map((item) => `<button type="button" data-pin-media="${item.id}" data-pin-video="${item.is_video ? "1" : "0"}" aria-label="${esc(item.caption || (item.is_video ? "Play stop video" : "Open stop photo"))}">
+      <img src="${esc(item.thumb_url)}" alt="${esc(item.caption || (item.is_video ? "Stop video" : "Stop photo"))}">
+      ${item.is_video ? `<span class="pin-media-play" aria-hidden="true">▶</span>` : ""}
+    </button>`).join("")}
+  </div>
+  <p class="pin-media-count">${stop.media_count || media.length} item${(stop.media_count || media.length) === 1 ? "" : "s"} from this stop${extra > 0 ? ` · ${extra} more on the trip page` : ""}</p>`;
+}
+
+function pinMediaFormHtml(stop) {
+  return `<form class="pin-media-form" data-pin-media-form="${stop.id}">
+    <input name="album_url" placeholder="Google Photos shared album link" inputmode="url">
+    <input name="gphotos_id" placeholder="Album item id, if you have it">
+    <div class="grid2">
+      <input name="album_item" placeholder="Or album item #" inputmode="numeric">
+      <label class="pin-media-video"><input name="is_video" type="checkbox"> Video</label>
+    </div>
+    <button class="btn sm" type="submit">Add to this stop</button>
+  </form>`;
+}
+
 function stopPopup(trip, stop, index) {
-  return `<b>${index ? index + ". " : ""}${esc(stop.name)}</b><br>${esc(stop.note || "No note yet.")}<br><span class="hint">${esc(VISIT_LABEL[visitStatus(stop, trip)] || "Visited")} · ${esc(stop.source || "manual")} · ${esc(trip.title)}</span>`;
+  return `<b>${index ? index + ". " : ""}${esc(stop.name)}</b><br>${esc(stop.note || "No note yet.")}<br><span class="hint">${esc(VISIT_LABEL[visitStatus(stop, trip)] || "Visited")} · ${esc(stop.source || "manual")} · ${esc(trip.title)}</span>${pinMediaHtml(stop, { limit: 4 })}`;
+}
+
+function openPinMedia(id, isVideo) {
+  const layer = $("pinMediaLayer");
+  if (!layer) return;
+  const media = findPinMedia(id);
+  const title = media?.caption || (isVideo ? "Stop video" : "Stop photo");
+  $("pinMediaTitle").textContent = title;
+  $("pinMediaBody").innerHTML = isVideo
+    ? `<video src="${esc(media?.video_url || `/api/adventures-place-media?id=${id}&size=video`)}" poster="${esc(media?.thumb_url || "")}" controls playsinline></video>`
+    : `<img src="${esc(media?.url || `/api/adventures-place-media?id=${id}&size=full`)}" alt="${esc(title)}">`;
+  layer.classList.remove("hidden");
+}
+
+function closePinMedia() {
+  const layer = $("pinMediaLayer");
+  if (!layer) return;
+  layer.classList.add("hidden");
+  $("pinMediaBody").innerHTML = "";
+}
+
+function findPinMedia(id) {
+  const trips = [state.trip, ...(state.trips || [])].filter(Boolean);
+  for (const trip of trips) {
+    for (const place of trip.places || []) {
+      const hit = (place.media || []).find((item) => Number(item.id) === Number(id));
+      if (hit) return hit;
+    }
+  }
+  return null;
 }
 
 function syncMapChrome() {
@@ -913,7 +973,7 @@ function renderPostcardFullDetails(trip) {
       ${links.map((l) => `<p><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title || l.url)}</a></p>`).join("") || `<p class="hint">No album links yet.</p>`}
     </div>
     <div class="section"><h3>Stops</h3>
-      ${(trip.places || []).map((p, i) => `<div class="stop-card"><b>${i + 1}. ${esc(p.name)}</b><p class="hint">${esc(p.note || "No note")}</p></div>`).join("") || `<p class="hint">No stop pins yet.</p>`}
+      ${(trip.places || []).map((p, i) => `<div class="stop-card"><b>${i + 1}. ${esc(p.name)}</b><p class="hint">${esc(p.note || "No note")}</p>${pinMediaHtml(p, { limit: 12 }) || `<p class="hint pin-media-empty">No photos or videos on this stop yet.</p>`}</div>`).join("") || `<p class="hint">No stop pins yet.</p>`}
     </div>`;
 }
 
@@ -1002,13 +1062,19 @@ $("postcardPhotoFile").onchange = async () => {
   }
 };
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && state.postcardTripId) closePostcard();
+  if (e.key === "Escape" && $("pinMediaLayer") && !$("pinMediaLayer").classList.contains("hidden")) closePinMedia();
+  else if (e.key === "Escape" && state.postcardTripId) closePostcard();
 });
 $("postcardFull").addEventListener("click", (e) => {
   if (e.target.id === "postcardFull") closePostcard();
 });
 $("peekHandle").onclick = () => { if (state.peek?.onOpen) state.peek.onOpen(); };
 $("peekBody").onclick = (e) => {
+  const mediaBtn = e.target.closest("[data-pin-media]");
+  if (mediaBtn) {
+    openPinMedia(mediaBtn.dataset.pinMedia, mediaBtn.dataset.pinVideo === "1");
+    return;
+  }
   const open = e.target.closest("[data-peek-open]");
   const mapBtn = e.target.closest("[data-peek-map]");
   if (open && state.peek?.onOpen) state.peek.onOpen();
@@ -1017,6 +1083,33 @@ $("peekBody").onclick = (e) => {
     expandTrip(state.expandedTripId);
   }
 };
+document.addEventListener("click", (e) => {
+  const mediaBtn = e.target.closest("[data-pin-media]");
+  if (!mediaBtn || mediaBtn.closest("#peekBody")) return;
+  openPinMedia(mediaBtn.dataset.pinMedia, mediaBtn.dataset.pinVideo === "1");
+});
+document.addEventListener("submit", async (e) => {
+  const form = e.target.closest("[data-pin-media-form]");
+  if (!form) return;
+  e.preventDefault();
+  const tripId = state.trip?.id;
+  try {
+    await api("/api/adventures", { method: "POST", body: JSON.stringify({
+      action: "place-media",
+      place_id: form.dataset.pinMediaForm,
+      album_url: form.album_url.value,
+      gphotos_id: form.gphotos_id.value,
+      album_item: form.album_item.value,
+      is_video: form.is_video.checked,
+    }) });
+    if (tripId) openTrip(tripId, { section: "stops" });
+    refresh();
+  } catch (err) {
+    alert(err.message);
+  }
+});
+if ($("pinMediaClose")) $("pinMediaClose").onclick = closePinMedia;
+if ($("pinMediaScrim")) $("pinMediaScrim").onclick = closePinMedia;
 
 function tripPeekHtml(trip) {
   return `<span class="status ${trip.status}">${STATUS_LABEL[trip.status]}</span>
@@ -1058,7 +1151,7 @@ function renderExpandedTrip() {
       stop.lat, stop.lng,
       L.divIcon({ className: `stop-pin ${status}`, html: `<span>${i + 1}</span>`, iconSize: [24, 24], iconAnchor: [12, 12] }),
       `${i + 1}. ${stop.name}`,
-      () => showPeek(`<h2>${i + 1}. ${esc(stop.name)}</h2><p class="hint">${esc(VISIT_LABEL[status])} · ${esc(trip.title)}</p><p>${esc(stop.note || "No note yet.")}</p><button class="btn sm" data-peek-open type="button">Trip details</button>`, () => openTrip(trip.id)),
+      () => showPeek(`<h2>${i + 1}. ${esc(stop.name)}</h2><p class="hint">${esc(VISIT_LABEL[status])} · ${esc(trip.title)}</p><p>${esc(stop.note || "No note yet.")}</p>${pinMediaHtml(stop, { limit: 8 }) || `<p class="hint">No photos or videos on this stop yet.</p>`}<button class="btn sm" data-peek-open type="button">Trip details</button>`, () => openTrip(trip.id)),
       stopPopup(trip, stop, i + 1),
     );
     bounds.push([stop.lat, stop.lng]);
@@ -1129,7 +1222,7 @@ function fitPins(bounds, maxZoom = 6, smooth = false, padOverride) {
   const narrow = state.map.getSize().x < 520;
   const pad = padOverride ?? (narrow ? 10 : 30);
   const opts = isPhone()
-    ? { paddingTopLeft: [24, 118], paddingBottomRight: [24, 150], maxZoom }
+    ? { paddingTopLeft: [24, 118], paddingBottomRight: [24, state.expandedTripId ? 260 : 150], maxZoom }
     : { padding: [pad, pad], maxZoom };
   if (smooth && state.map.flyToBounds) state.map.flyToBounds(bounds, { ...opts, duration: 0.7 });
   else state.map.fitBounds(bounds, opts);
@@ -1143,12 +1236,20 @@ function fitPins(bounds, maxZoom = 6, smooth = false, padOverride) {
   }
 }
 
-function expandTrip(id) {
+async function expandTrip(id) {
   state.expandedTripId = id;
   state.mapMode = "trips";
   [...$("mapModes").children].forEach((b) => b.classList.toggle("on", b.dataset.mode === "trips"));
   setTab("map");
   setTimeout(() => state.map && state.map.invalidateSize(), 50);
+  try {
+    const data = await api("/api/adventures?id=" + id);
+    state.trip = data.trip;
+    const index = state.trips.findIndex((trip) => Number(trip.id) === Number(id));
+    if (index >= 0) state.trips[index] = { ...state.trips[index], ...data.trip };
+  } catch {
+    // Keep the list payload if the detail request fails.
+  }
   renderMap();
 }
 
@@ -1198,6 +1299,8 @@ async function openTrip(id, opts = {}) {
         <div class="stop-card" data-stop="${p.id}">
           <b>${i + 1}. ${esc(p.name)}</b>
           <p class="hint">${esc(p.note || "No note")} · ${esc(p.source || "manual")} · ${Number(p.lat).toFixed(4)}, ${Number(p.lng).toFixed(4)}</p>
+          ${pinMediaHtml(p, { limit: 12 }) || `<p class="hint pin-media-empty">No photos or videos on this stop yet.</p>`}
+          ${pinMediaFormHtml(p)}
           <div class="row">
             <button class="chip${visitStatus(p, t) === "visited" ? " on" : ""}" data-stop-status="visited" data-id="${p.id}" type="button">Visited</button>
             <button class="chip${visitStatus(p, t) === "favorite" ? " on" : ""}" data-stop-status="favorite" data-id="${p.id}" type="button">Favorite</button>
