@@ -1,5 +1,5 @@
 // Phelps Adventures shell cache. Never cache /api/* — those responses are private family data.
-const VERSION = "adventures-v8";
+const VERSION = "adventures-v10";
 const SHELL = [
   "/adventures",
   "/adventures/",
