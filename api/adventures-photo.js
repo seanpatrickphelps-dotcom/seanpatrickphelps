@@ -2,7 +2,7 @@
 // POST /api/adventures-photo       -> { action: upload|delete, ... }
 import { randomBytes } from "node:crypto";
 import {
-  canEditEntry, cleanText, json, MAX_PHOTO_BYTES, migrationMessage, readBody,
+  canEditEntry, cleanText, json, MAX_PHOTO_BYTES, migrationMessage, readBody, tripVisibleTo,
 } from "../lib/adventures.js";
 import { requireMember } from "../lib/adventures-auth.js";
 import { store } from "../lib/adventures-store.js";
@@ -19,7 +19,7 @@ const TYPES = {
 export default async function handler(req, res) {
   try {
     const { member } = await requireMember(req);
-    if (req.method === "GET") return await servePhoto(req, res);
+    if (req.method === "GET") return await servePhoto(req, res, member);
     if (req.method === "POST") return await postPhoto(req, res, member);
     return json(res, 405, { error: "GET or POST only" });
   } catch (err) {
@@ -32,9 +32,14 @@ export default async function handler(req, res) {
   }
 }
 
-async function servePhoto(req, res) {
+async function servePhoto(req, res, member) {
   const photo = await store.photoById(req.query?.id);
   if (!photo) {
+    res.statusCode = 404;
+    return res.end("Not found");
+  }
+  const trip = await store.tripById(photo.trip_id);
+  if (!tripVisibleTo(trip, member)) {
     res.statusCode = 404;
     return res.end("Not found");
   }
@@ -51,12 +56,14 @@ async function postPhoto(req, res, member) {
   if (body.action === "delete") {
     const photo = await store.photoById(body.id);
     if (!photo) return json(res, 404, { error: "That photo is gone." });
+    const photoTrip = await store.tripById(photo.trip_id);
+    if (!tripVisibleTo(photoTrip, member)) return json(res, 404, { error: "That photo is gone." });
     if (!canEditEntry(member, photo.member_id)) return json(res, 403, { error: "You can delete your own photos." });
     await store.deletePhoto(photo.id);
     return json(res, 200, { ok: true });
   }
   const trip = await store.tripById(body.trip_id);
-  if (!trip) return json(res, 404, { error: "That adventure is not here." });
+  if (!tripVisibleTo(trip, member)) return json(res, 404, { error: "That adventure is not here." });
   const contentType = TYPES[body.content_type] ? body.content_type : "image/jpeg";
   const raw = String(body.data_base64 || "").replace(/^data:[^;]+;base64,/, "");
   if (!raw) return json(res, 400, { error: "Choose a photo first." });

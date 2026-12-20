@@ -3,7 +3,7 @@
 //   { action: "import", pins, status, trip_id? }    -> created or attached places
 import {
   cleanPinColor, cleanStatus, cleanTripType, cleanVisitStatus, defaultVisitStatus,
-  json, migrationMessage, readBody, visitStatusToTripStatus,
+  json, migrationMessage, readBody, soloWriteDenied, tripVisibleTo, visitStatusToTripStatus,
 } from "../lib/adventures.js";
 import { requireMember } from "../lib/adventures-auth.js";
 import { parseImportFile } from "../lib/adventures-import.js";
@@ -32,7 +32,7 @@ async function importPins(res, member, body) {
   if (!pins.length) return json(res, 400, { error: "Choose at least one pin to import." });
   if (body.trip_id) {
     const trip = await store.tripById(body.trip_id);
-    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    if (!tripVisibleTo(trip, member)) return json(res, 404, { error: "That adventure is not here." });
     const places = [];
     for (const pin of pins) {
       const lat = Number(pin.lat), lng = Number(pin.lng);
@@ -56,6 +56,7 @@ async function importPins(res, member, body) {
   }
   const fallbackStatus = cleanStatus(body.status) || "idea";
   const trip_type = cleanTripType(body.trip_type) || "all_family";
+  if (soloWriteDenied(member, trip_type)) return json(res, 403, { error: "Sean Only trips stay on Sean's account." });
   const trips = [];
   for (const pin of pins) {
     const lat = Number(pin.lat), lng = Number(pin.lng);

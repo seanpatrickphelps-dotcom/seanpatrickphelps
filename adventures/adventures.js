@@ -8,7 +8,21 @@ const VALUES = [
 ];
 const FAMILY = ["Sean", "Tiffany", "Noah", "Luca", "Ezra"];
 const STATUS_LABEL = { past: "Past", upcoming: "Upcoming", idea: "Dream" };
-const CREW_LABEL = { all_family: "All Family", couple: "Sean & Tiff", weekend_holiday: "Weekend & Holiday" };
+const CREW_LABEL = { all_family: "All Family", couple: "Sean & Tiff", weekend_holiday: "Weekend & Holiday", dad_son: "Dad & Son", mom_son: "Mom & Son", sean_only: "Sean Only", solo: "Sean Only" };
+const WHAT_OPTIONS = [
+  { value: "past", label: "Past" },
+  { value: "upcoming", label: "Planning" },
+  { value: "idea", label: "Bucket List" },
+];
+const WHO_OPTIONS = [
+  { value: "all_family", label: "Family" },
+  { value: "couple", label: "Sean & Tiff" },
+  { value: "dad_son", label: "Dad & Son" },
+  { value: "mom_son", label: "Mom & Son" },
+  { value: "sean_only", label: "Solo", seanOnly: true },
+];
+const WHAT_LABEL = Object.fromEntries(WHAT_OPTIONS.map((item) => [item.value, item.label]));
+const WHO_LABEL = Object.fromEntries(WHO_OPTIONS.map((item) => [item.value, item.label]));
 const VISIT_LABEL = { visited: "Visited", planned: "Want to Go", favorite: "Favorite" };
 const PHONE_QUERY = "(max-width: 767px)";
 
@@ -22,8 +36,12 @@ const state = {
   crew: "",
   mapMode: "trips",
   pinStatus: { visited: true, favorite: true, planned: true },
-  tripStatus: "",
+  tripWhat: "",
+  tripWho: "",
+  tripWhen: "",
   tripQuery: "",
+  canSeeSolo: false,
+  tripFilterOpen: "",
   parkFilter: "all",
   expandedTripId: null,
   trip: null,
@@ -175,6 +193,7 @@ function setTab(tab) {
     hidePeek();
     closePostcard();
   }
+  if (tab !== "trips") closeTripFilterMenu();
   if (tab === "map") refreshMapSize();
   if (tab === "trips") renderMobileTrips();
   if (tab === "parks") renderMobileParks();
@@ -207,26 +226,14 @@ $("phoneValueBar").onclick = onValueClick;
 
 function setCrew(crew) {
   state.crew = crew;
-  [$("crewPills"), $("tripCrewChips")].forEach((wrap) => {
-    if (!wrap) return;
-    [...wrap.children].forEach((b) => b.classList.toggle("on", (b.dataset.crew || "") === crew));
-  });
+  if ($("crewPills")) {
+    [...$("crewPills").children].forEach((b) => b.classList.toggle("on", (b.dataset.crew || "") === crew));
+  }
   renderAll();
 }
 $("crewPills").onclick = (e) => {
   const btn = e.target.closest("[data-crew]");
   if (btn) setCrew(btn.dataset.crew);
-};
-$("tripCrewChips").onclick = (e) => {
-  const btn = e.target.closest("[data-crew]");
-  if (btn) setCrew(btn.dataset.crew);
-};
-$("tripStatusChips").onclick = (e) => {
-  const btn = e.target.closest("[data-trip-status]");
-  if (!btn) return;
-  state.tripStatus = btn.dataset.tripStatus;
-  [...$("tripStatusChips").children].forEach((b) => b.classList.toggle("on", b === btn));
-  renderMobileTrips();
 };
 $("tripSearch").addEventListener("input", () => {
   state.tripQuery = $("tripSearch").value.trim().toLowerCase();
@@ -268,27 +275,214 @@ $("openExpandedTrip").onclick = () => {
 };
 
 function filteredTrips() {
-  const tripsTab = isPhone() && state.tab === "trips";
-  const status = tripsTab ? state.tripStatus : $("filterStatus").value;
+  const status = $("filterStatus").value;
   const year = isPhone() ? "" : $("filterYear").value;
   const member = isPhone() ? "" : $("filterMember").value;
-  const q = tripsTab ? state.tripQuery : "";
   return state.trips.filter((t) => {
     if (status && t.status !== status) return false;
     if (year && String(t.year || "") !== year) return false;
     if (state.crew && (t.trip_type || "all_family") !== state.crew) return false;
     if (state.value && !(t.values || []).includes(state.value)) return false;
     if (member && !(t.contributors || []).some((c) => String(c.id) === member) && String(t.created_by) !== member) return false;
+    return true;
+  });
+}
+
+function tripWhoOptions() {
+  return WHO_OPTIONS.filter((item) => !item.seanOnly || state.canSeeSolo);
+}
+
+function syncSeanOnlyControls() {
+  document.querySelectorAll(".sean-only-option").forEach((option) => {
+    option.classList.toggle("hidden", !state.canSeeSolo);
+    option.hidden = !state.canSeeSolo;
+    option.disabled = !state.canSeeSolo;
+  });
+  ["importType"].forEach((id) => {
+    const select = $(id);
+    if (select && select.value === "sean_only" && !state.canSeeSolo) select.value = "all_family";
+  });
+  const editorType = $("editForm")?.trip_type;
+  if (editorType && editorType.value === "sean_only" && !state.canSeeSolo) editorType.value = "all_family";
+}
+
+function tripYears() {
+  return [...new Set(state.trips.map((t) => t.year).filter(Boolean))].sort((a, b) => b - a);
+}
+
+function tripFiltersActive() {
+  return !!(state.tripWhat || state.tripWho || state.tripWhen);
+}
+
+function tripFilterButtonLabel(group) {
+  if (group === "what") return state.tripWhat ? (WHAT_LABEL[state.tripWhat] || state.tripWhat) : "What";
+  if (group === "who") return state.tripWho ? (WHO_LABEL[state.tripWho] || state.tripWho) : "Who";
+  return state.tripWhen ? String(state.tripWhen) : "When";
+}
+
+function filteredTripCards() {
+  const q = state.tripQuery;
+  return state.trips.filter((t) => {
+    if (state.tripWhat && t.status !== state.tripWhat) return false;
+    if (state.tripWho && (t.trip_type || "all_family") !== state.tripWho) return false;
+    if (state.tripWhen && String(t.year || "") !== String(state.tripWhen)) return false;
     if (q && !`${t.title} ${t.place_name || ""} ${t.summary || ""}`.toLowerCase().includes(q)) return false;
     return true;
   });
 }
+
+function menuItem(group, value, label, selected) {
+  return `<button type="button" class="apple-menu-item${selected ? " on" : ""}" role="menuitemradio" aria-checked="${selected ? "true" : "false"}" data-filter-group="${group}" data-filter-value="${esc(value)}"><span>${esc(label)}</span><span class="apple-check" aria-hidden="true">${selected ? "✓" : ""}</span></button>`;
+}
+
+const TRIP_FILTERS = {
+  what: { btn: "tripWhatBtn", menu: "tripWhatMenu", label: "tripWhatLabel" },
+  who: { btn: "tripWhoBtn", menu: "tripWhoMenu", label: "tripWhoLabel" },
+  when: { btn: "tripWhenBtn", menu: "tripWhenMenu", label: "tripWhenLabel" },
+};
+
+function renderTripFilterMenu(group) {
+  const ids = TRIP_FILTERS[group];
+  const menu = ids && $(ids.menu);
+  if (!menu) return;
+  if (group === "what") {
+    menu.innerHTML = WHAT_OPTIONS.map((item) => menuItem("what", item.value, item.label, state.tripWhat === item.value)).join("");
+    return;
+  }
+  if (group === "who") {
+    menu.innerHTML = tripWhoOptions().map((item) => menuItem("who", item.value, item.label, state.tripWho === item.value)).join("");
+    return;
+  }
+  const years = tripYears();
+  menu.innerHTML = years.length
+    ? years.map((year) => menuItem("when", String(year), String(year), String(state.tripWhen) === String(year))).join("")
+    : `<p class="apple-menu-empty">No years yet</p>`;
+}
+
+function syncTripFilterChrome() {
+  Object.entries(TRIP_FILTERS).forEach(([group, ids]) => {
+    const btn = $(ids.btn);
+    const label = $(ids.label);
+    if (!btn || !label) return;
+    label.textContent = tripFilterButtonLabel(group);
+    btn.setAttribute("aria-expanded", state.tripFilterOpen === group ? "true" : "false");
+    btn.classList.toggle("on", group === "what" ? !!state.tripWhat : group === "who" ? !!state.tripWho : !!state.tripWhen);
+  });
+  if ($("tripFilterClear")) $("tripFilterClear").classList.toggle("hidden", !tripFiltersActive());
+}
+
+function fitTripFilterMenu() {
+  const group = state.tripFilterOpen;
+  const ids = TRIP_FILTERS[group];
+  if (!ids) return;
+  const menu = $(ids.menu);
+  const btn = $(ids.btn);
+  if (!menu || !btn || menu.classList.contains("hidden")) return;
+  const rect = btn.getBoundingClientRect();
+  const bottomPad = isPhone() ? 84 : 20;
+  const available = Math.max(180, window.innerHeight - rect.bottom - bottomPad);
+  menu.style.maxHeight = `${available}px`;
+}
+
+function openTripFilterMenu(group) {
+  closeTripFilterMenu();
+  state.tripFilterOpen = group;
+  renderTripFilterMenu(group);
+  $(TRIP_FILTERS[group].menu).classList.remove("hidden");
+  syncTripFilterChrome();
+  fitTripFilterMenu();
+  const first = $(TRIP_FILTERS[group].menu).querySelector("[role='menuitemradio'], [role='menuitem']");
+  if (first) first.focus();
+}
+
+function closeTripFilterMenu({ restoreFocus = false } = {}) {
+  const group = state.tripFilterOpen;
+  state.tripFilterOpen = "";
+  Object.values(TRIP_FILTERS).forEach((ids) => {
+    if ($(ids.menu)) $(ids.menu).classList.add("hidden");
+  });
+  syncTripFilterChrome();
+  if (restoreFocus && group && $(TRIP_FILTERS[group].btn)) $(TRIP_FILTERS[group].btn).focus();
+}
+
+function setTripFilter(group, value) {
+  if (group === "what") state.tripWhat = state.tripWhat === value ? "" : value;
+  if (group === "who") {
+    if (value === "sean_only" && !state.canSeeSolo) return;
+    state.tripWho = state.tripWho === value ? "" : value;
+  }
+  if (group === "when") state.tripWhen = String(state.tripWhen) === String(value) ? "" : String(value);
+  closeTripFilterMenu({ restoreFocus: true });
+  renderMobileTrips();
+}
+
+function clearTripFilters() {
+  state.tripWhat = "";
+  state.tripWho = "";
+  state.tripWhen = "";
+  closeTripFilterMenu();
+  renderMobileTrips();
+}
+
+Object.entries(TRIP_FILTERS).forEach(([group, ids]) => {
+  $(ids.btn).onclick = (e) => {
+    e.stopPropagation();
+    if (state.tripFilterOpen === group) closeTripFilterMenu({ restoreFocus: true });
+    else openTripFilterMenu(group);
+  };
+  $(ids.btn).addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openTripFilterMenu(group);
+    }
+  });
+  $(ids.menu).onclick = (e) => {
+    e.stopPropagation();
+    const item = e.target.closest("[data-filter-group]");
+    if (!item) return;
+    setTripFilter(item.dataset.filterGroup, item.dataset.filterValue);
+  };
+  $(ids.menu).addEventListener("keydown", (e) => {
+    const items = [...$(ids.menu).querySelectorAll("[role='menuitemradio'], [role='menuitem']")];
+    const index = items.indexOf(document.activeElement);
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeTripFilterMenu({ restoreFocus: true });
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      items[(index + 1) % items.length]?.focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      items[(index - 1 + items.length) % items.length]?.focus();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      items[0]?.focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      items[items.length - 1]?.focus();
+    }
+  });
+});
+$("tripFilterClear").onclick = () => {
+  clearTripFilters();
+};
+document.addEventListener("click", (e) => {
+  if (!state.tripFilterOpen) return;
+  if (e.composedPath().some((node) => node.id === "tripFilter")) return;
+  closeTripFilterMenu();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && state.tripFilterOpen) closeTripFilterMenu({ restoreFocus: true });
+});
 
 async function refresh() {
   const data = await api("/api/adventures");
   state.trips = data.trips || [];
   state.members = data.members || state.members;
   state.parks = data.national_parks || state.parks;
+  state.canSeeSolo = !!data.can_see_solo;
+  if (state.tripWho === "sean_only" && !state.canSeeSolo) state.tripWho = "";
+  syncSeanOnlyControls();
   const years = [...new Set(state.trips.map((t) => t.year).filter(Boolean))].sort((a, b) => b - a);
   $("filterYear").innerHTML = `<option value="">Any year</option>` + years.map((y) => `<option value="${y}">${y}</option>`).join("");
   $("importTrip").innerHTML = `<option value="">Create a trip for each pin</option>` + state.trips.map((t) => `<option value="${t.id}">${t.title}</option>`).join("");
@@ -347,7 +541,9 @@ function renderParkList() {
 }
 
 function renderMobileTrips() {
-  const trips = filteredTrips();
+  syncTripFilterChrome();
+  if (state.tripFilterOpen) renderTripFilterMenu(state.tripFilterOpen);
+  const trips = filteredTripCards();
   $("mobileTripCards").innerHTML = trips.length ? trips.map((t) => tripCard(t, `<div class="row" style="margin-top:10px"><span class="hint">${stopCountLabel(t)}</span></div>`)).join("") : `<p class="hint">No adventures match these filters yet.</p>`;
   $("mobileTripCards").onclick = (e) => {
     const btn = e.target.closest("[data-open]");
@@ -441,7 +637,8 @@ function ensureMap() {
   refreshMapSize();
   window.addEventListener("resize", () => {
     refreshMapSize();
-    if (!isPhone() && ["trips", "parks", "add"].includes(state.tab)) setTab("map");
+    if (!isPhone() && ["parks", "add"].includes(state.tab)) setTab("map");
+    if (state.tripFilterOpen) fitTripFilterMenu();
   });
 }
 
@@ -600,6 +797,9 @@ function postcardAddressee(trip) {
   const tripType = trip?.trip_type || "all_family";
   if (tripType === "couple") return { source: "trip_type", trip_type: tripType, names: [], label: "Sean & Tiffany" };
   if (tripType === "weekend_holiday") return { source: "trip_type", trip_type: tripType, names: [], label: "Weekend & Holiday" };
+  if (tripType === "dad_son") return { source: "trip_type", trip_type: tripType, names: [], label: "Dad & Son" };
+  if (tripType === "mom_son") return { source: "trip_type", trip_type: tripType, names: [], label: "Mom & Son" };
+  if (tripType === "sean_only" || tripType === "solo") return { source: "trip_type", trip_type: "sean_only", names: [], label: "Sean Only" };
   return { source: "trip_type", trip_type: "all_family", names: [], label: "All Family" };
 }
 
