@@ -56,7 +56,7 @@ async function importPins(res, member, body) {
   }
   const fallbackStatus = cleanStatus(body.status) || "idea";
   const trip_type = cleanTripType(body.trip_type) || "all_family";
-  if (soloWriteDenied(member, trip_type)) return json(res, 403, { error: "Solo trips stay on Sean's account." });
+  if (soloWriteDenied(member, trip_type)) return json(res, 403, { error: "Sean Only trips stay on Sean's account." });
   const trips = [];
   for (const pin of pins) {
     const lat = Number(pin.lat), lng = Number(pin.lng);

@@ -8,7 +8,7 @@ const VALUES = [
 ];
 const FAMILY = ["Sean", "Tiffany", "Noah", "Luca", "Ezra"];
 const STATUS_LABEL = { past: "Past", upcoming: "Upcoming", idea: "Dream" };
-const CREW_LABEL = { all_family: "All Family", couple: "Sean & Tiff", weekend_holiday: "Weekend & Holiday", dad_son: "Dad & Son", mom_son: "Mom & Son", solo: "Solo" };
+const CREW_LABEL = { all_family: "All Family", couple: "Sean & Tiff", weekend_holiday: "Weekend & Holiday", dad_son: "Dad & Son", mom_son: "Mom & Son", sean_only: "Sean Only", solo: "Sean Only" };
 const WHAT_OPTIONS = [
   { value: "past", label: "Past" },
   { value: "upcoming", label: "Planning" },
@@ -19,7 +19,7 @@ const WHO_OPTIONS = [
   { value: "couple", label: "Sean & Tiff" },
   { value: "dad_son", label: "Dad & Son" },
   { value: "mom_son", label: "Mom & Son" },
-  { value: "solo", label: "Solo", seanOnly: true },
+  { value: "sean_only", label: "Solo", seanOnly: true },
 ];
 const WHAT_LABEL = Object.fromEntries(WHAT_OPTIONS.map((item) => [item.value, item.label]));
 const WHO_LABEL = Object.fromEntries(WHO_OPTIONS.map((item) => [item.value, item.label]));
@@ -292,6 +292,20 @@ function tripWhoOptions() {
   return WHO_OPTIONS.filter((item) => !item.seanOnly || state.canSeeSolo);
 }
 
+function syncSeanOnlyControls() {
+  document.querySelectorAll(".sean-only-option").forEach((option) => {
+    option.classList.toggle("hidden", !state.canSeeSolo);
+    option.hidden = !state.canSeeSolo;
+    option.disabled = !state.canSeeSolo;
+  });
+  ["importType"].forEach((id) => {
+    const select = $(id);
+    if (select && select.value === "sean_only" && !state.canSeeSolo) select.value = "all_family";
+  });
+  const editorType = $("editForm")?.trip_type;
+  if (editorType && editorType.value === "sean_only" && !state.canSeeSolo) editorType.value = "all_family";
+}
+
 function tripYears() {
   return [...new Set(state.trips.map((t) => t.year).filter(Boolean))].sort((a, b) => b - a);
 }
@@ -376,7 +390,7 @@ function closeTripFilterMenu({ restoreFocus = false } = {}) {
 function setTripFilter(group, value) {
   if (group === "what") state.tripWhat = state.tripWhat === value ? "" : value;
   if (group === "who") {
-    if (value === "solo" && !state.canSeeSolo) return;
+    if (value === "sean_only" && !state.canSeeSolo) return;
     state.tripWho = state.tripWho === value ? "" : value;
   }
   if (group === "when") state.tripWhen = String(state.tripWhen) === String(value) ? "" : String(value);
@@ -404,6 +418,7 @@ $("tripFilterClear").onclick = () => {
   closeTripFilterMenu({ restoreFocus: true });
 };
 $("tripFilterMenu").onclick = (e) => {
+  e.stopPropagation();
   const clear = e.target.closest("[data-filter-clear]");
   if (clear) {
     clearTripFilters();
@@ -442,7 +457,7 @@ $("tripFilterBtn").addEventListener("keydown", (e) => {
 });
 document.addEventListener("click", (e) => {
   if (!state.tripFilterOpen) return;
-  if (e.target.closest("#tripFilter")) return;
+  if (e.composedPath().some((node) => node.id === "tripFilter")) return;
   closeTripFilterMenu();
 });
 document.addEventListener("keydown", (e) => {
@@ -455,7 +470,8 @@ async function refresh() {
   state.members = data.members || state.members;
   state.parks = data.national_parks || state.parks;
   state.canSeeSolo = !!data.can_see_solo;
-  if (state.tripWho === "solo" && !state.canSeeSolo) state.tripWho = "";
+  if (state.tripWho === "sean_only" && !state.canSeeSolo) state.tripWho = "";
+  syncSeanOnlyControls();
   const years = [...new Set(state.trips.map((t) => t.year).filter(Boolean))].sort((a, b) => b - a);
   $("filterYear").innerHTML = `<option value="">Any year</option>` + years.map((y) => `<option value="${y}">${y}</option>`).join("");
   $("importTrip").innerHTML = `<option value="">Create a trip for each pin</option>` + state.trips.map((t) => `<option value="${t.id}">${t.title}</option>`).join("");
@@ -770,6 +786,9 @@ function postcardAddressee(trip) {
   const tripType = trip?.trip_type || "all_family";
   if (tripType === "couple") return { source: "trip_type", trip_type: tripType, names: [], label: "Sean & Tiffany" };
   if (tripType === "weekend_holiday") return { source: "trip_type", trip_type: tripType, names: [], label: "Weekend & Holiday" };
+  if (tripType === "dad_son") return { source: "trip_type", trip_type: tripType, names: [], label: "Dad & Son" };
+  if (tripType === "mom_son") return { source: "trip_type", trip_type: tripType, names: [], label: "Mom & Son" };
+  if (tripType === "sean_only" || tripType === "solo") return { source: "trip_type", trip_type: "sean_only", names: [], label: "Sean Only" };
   return { source: "trip_type", trip_type: "all_family", names: [], label: "All Family" };
 }
 

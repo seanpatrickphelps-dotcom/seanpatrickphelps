@@ -1,0 +1,1074 @@
+{
+  "trip_type": "sean_only",
+  "label": "Sean Only",
+  "who_filter": "Solo",
+  "insert_into_production": false,
+  "source_sections": [
+    1,
+    2,
+    4
+  ],
+  "additional_confirmed": [
+    "Northwest Arkansas / Crawford County, AR, Nov 13–15, 2026"
+  ],
+  "excluded_sections": [
+    3,
+    5
+  ],
+  "excluded_trips": [
+    {
+      "title": "Cancún, Mexico",
+      "place_name": "Cancún, Mexico",
+      "start_date": "2012-10-03",
+      "end_date": "2012-10-07",
+      "reason": "Sean confirmed Cancun 2012 was Sean and Tiff. It is not a Sean Only trip and is not added here as a couple trip."
+    }
+  ],
+  "timeline_files_available": false,
+  "notes": [
+    "Reviewable import only. Do not insert these trips until the Sean Only privacy change is approved and live.",
+    "Section 3 uncertain trips and section 5 excluded trips are omitted, except Sean later confirmed Northwest Arkansas / Crawford County, AR, Nov 13–15, 2026 is Sean solo.",
+    "Cancún, Mexico, Oct 3–7, 2012 is excluded because Sean said it was Sean and Tiff.",
+    "Repeated visits stay as separate trips when exact dates are known."
+  ],
+  "counts": {
+    "ready_to_import": 73,
+    "pending_exact_dates": 88,
+    "listed_total": 161
+  },
+  "ready_to_import": [
+    {
+      "section": 1,
+      "title": "Anchorage & Seward, AK",
+      "place_name": "Anchorage & Seward, AK",
+      "start_date": "2014-07-13",
+      "end_date": "2014-07-18",
+      "target_year": 2014,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 1,
+      "title": "Miami / Key Biscayne, FL",
+      "place_name": "Miami / Key Biscayne, FL",
+      "start_date": "2026-04-06",
+      "end_date": "2026-04-09",
+      "target_year": 2026,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 1,
+      "title": "New Orleans, LA",
+      "place_name": "New Orleans, LA",
+      "start_date": "2023-04-17",
+      "end_date": "2023-04-19",
+      "target_year": 2023,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 1,
+      "title": "Las Vegas, NV",
+      "place_name": "Las Vegas, NV",
+      "start_date": "2022-10-20",
+      "end_date": "2022-10-22",
+      "target_year": 2022,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Turks & Caicos",
+      "place_name": "Turks & Caicos",
+      "start_date": "2025-09-24",
+      "end_date": "2025-09-28",
+      "target_year": 2025,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Turks & Caicos",
+      "place_name": "Turks & Caicos",
+      "start_date": "2026-09-30",
+      "end_date": "2026-10-04",
+      "target_year": 2026,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Montreal, Canada",
+      "place_name": "Montreal, Canada",
+      "start_date": "2012-07-16",
+      "end_date": "2012-07-19",
+      "target_year": 2012,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "San Diego, CA",
+      "place_name": "San Diego, CA",
+      "start_date": "2013-07-15",
+      "end_date": "2013-07-18",
+      "target_year": 2013,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "San Diego, CA",
+      "place_name": "San Diego, CA",
+      "start_date": "2015-01-06",
+      "end_date": "2015-01-11",
+      "target_year": 2015,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "San Diego, CA",
+      "place_name": "San Diego, CA",
+      "start_date": "2026-06-29",
+      "end_date": "2026-07-02",
+      "target_year": 2026,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Portland, OR",
+      "place_name": "Portland, OR",
+      "start_date": "2025-07-07",
+      "end_date": "2025-07-10",
+      "target_year": 2025,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Boston, MA",
+      "place_name": "Boston, MA",
+      "start_date": "2025-03-30",
+      "end_date": "2025-04-02",
+      "target_year": 2025,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Salt Lake City / Park City, UT",
+      "place_name": "Salt Lake City / Park City, UT",
+      "start_date": "2022-06-28",
+      "end_date": "2022-07-01",
+      "target_year": 2022,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Austin, TX",
+      "place_name": "Austin, TX",
+      "start_date": "2024-04-07",
+      "end_date": "2024-04-10",
+      "target_year": 2024,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "New Orleans, LA",
+      "place_name": "New Orleans, LA",
+      "start_date": "2018-06-05",
+      "end_date": "2018-06-07",
+      "target_year": 2018,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Denver / Morrison, CO",
+      "place_name": "Denver / Morrison, CO",
+      "start_date": "2021-07-12",
+      "end_date": "2021-07-14",
+      "target_year": 2021,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Breckenridge / Summit County, CO",
+      "place_name": "Breckenridge / Summit County, CO",
+      "start_date": "2018-01-03",
+      "end_date": "2018-01-07",
+      "target_year": 2018,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Napa, CA",
+      "place_name": "Napa, CA",
+      "start_date": "2014-03-21",
+      "end_date": "2014-03-23",
+      "target_year": 2014,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Charlottesville / Greene County, VA",
+      "place_name": "Charlottesville / Greene County, VA",
+      "start_date": "2017-01-27",
+      "end_date": "2017-01-29",
+      "target_year": 2017,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Chicago, IL VP Retreat",
+      "place_name": "Chicago, IL",
+      "start_date": "2024-07-09",
+      "end_date": "2024-07-11",
+      "target_year": 2024,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Las Vegas, NV",
+      "place_name": "Las Vegas, NV",
+      "start_date": "2013-04-08",
+      "end_date": "2013-04-11",
+      "target_year": 2013,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Las Vegas, NV",
+      "place_name": "Las Vegas, NV",
+      "start_date": "2014-04-14",
+      "end_date": "2014-04-17",
+      "target_year": 2014,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Las Vegas, NV",
+      "place_name": "Las Vegas, NV",
+      "start_date": "2016-04-11",
+      "end_date": "2016-04-14",
+      "target_year": 2016,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Las Vegas, NV",
+      "place_name": "Las Vegas, NV",
+      "start_date": "2017-04-09",
+      "end_date": "2017-04-13",
+      "target_year": 2017,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Las Vegas, NV",
+      "place_name": "Las Vegas, NV",
+      "start_date": "2018-04-08",
+      "end_date": "2018-04-12",
+      "target_year": 2018,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Las Vegas, NV",
+      "place_name": "Las Vegas, NV",
+      "start_date": "2025-02-25",
+      "end_date": "2025-02-26",
+      "target_year": 2025,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Orange County / Dana Point / LA, CA",
+      "place_name": "Orange County / Dana Point / LA, CA",
+      "start_date": "2013-01-02",
+      "end_date": "2013-01-07",
+      "target_year": 2013,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Orange County / Dana Point / LA, CA",
+      "place_name": "Orange County / Dana Point / LA, CA",
+      "start_date": "2014-01-03",
+      "end_date": "2014-01-07",
+      "target_year": 2014,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Orange County / Dana Point / LA, CA",
+      "place_name": "Orange County / Dana Point / LA, CA",
+      "start_date": "2016-01-05",
+      "end_date": "2016-01-10",
+      "target_year": 2016,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Orange County / Dana Point / LA, CA",
+      "place_name": "Orange County / Dana Point / LA, CA",
+      "start_date": "2017-01-04",
+      "end_date": "2017-01-09",
+      "target_year": 2017,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Orange County / Dana Point / LA, CA",
+      "place_name": "Orange County / Dana Point / LA, CA",
+      "start_date": "2019-01-02",
+      "end_date": "2019-01-06",
+      "target_year": 2019,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Orange County / Dana Point / LA, CA",
+      "place_name": "Orange County / Dana Point / LA, CA",
+      "start_date": "2021-04-12",
+      "end_date": "2021-04-14",
+      "target_year": 2021,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Orange County / Dana Point / LA, CA",
+      "place_name": "Orange County / Dana Point / LA, CA",
+      "start_date": "2022-04-04",
+      "end_date": "2022-04-08",
+      "target_year": 2022,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Orange County / Dana Point / LA, CA",
+      "place_name": "Orange County / Dana Point / LA, CA",
+      "start_date": "2023-01-03",
+      "end_date": "2023-01-07",
+      "target_year": 2023,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Orange County / Dana Point / LA, CA",
+      "place_name": "Orange County / Dana Point / LA, CA",
+      "start_date": "2024-01-03",
+      "end_date": "2024-01-07",
+      "target_year": 2024,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Orange County / Dana Point / LA, CA",
+      "place_name": "Orange County / Dana Point / LA, CA",
+      "start_date": "2025-01-02",
+      "end_date": "2025-01-06",
+      "target_year": 2025,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Orange County / Dana Point / LA, CA",
+      "place_name": "Orange County / Dana Point / LA, CA",
+      "start_date": "2026-01-05",
+      "end_date": "2026-01-10",
+      "target_year": 2026,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Windsor, ON / Detroit, MI",
+      "place_name": "Windsor, ON / Detroit, MI",
+      "start_date": "2014-07-25",
+      "end_date": "2014-07-27",
+      "target_year": 2014,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Windsor, ON / Detroit, MI",
+      "place_name": "Windsor, ON / Detroit, MI",
+      "start_date": "2015-07-24",
+      "end_date": "2015-07-26",
+      "target_year": 2015,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Windsor, ON / Detroit, MI",
+      "place_name": "Windsor, ON / Detroit, MI",
+      "start_date": "2017-07-21",
+      "end_date": "2017-07-23",
+      "target_year": 2017,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Windsor, ON / Detroit, MI",
+      "place_name": "Windsor, ON / Detroit, MI",
+      "start_date": "2023-07-17",
+      "end_date": "2023-07-23",
+      "target_year": 2023,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Windsor, ON / Detroit, MI",
+      "place_name": "Windsor, ON / Detroit, MI",
+      "start_date": "2024-02-23",
+      "end_date": "2024-02-25",
+      "target_year": 2024,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Windsor, ON / Detroit, MI",
+      "place_name": "Windsor, ON / Detroit, MI",
+      "start_date": "2024-08-13",
+      "end_date": "2024-08-14",
+      "target_year": 2024,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Windsor, ON / Detroit, MI",
+      "place_name": "Windsor, ON / Detroit, MI",
+      "start_date": "2025-02-28",
+      "end_date": "2025-03-02",
+      "target_year": 2025,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Windsor, ON / Detroit, MI",
+      "place_name": "Windsor, ON / Detroit, MI",
+      "start_date": "2025-07-25",
+      "end_date": "2025-07-27",
+      "target_year": 2025,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Windsor, ON / Detroit, MI",
+      "place_name": "Windsor, ON / Detroit, MI",
+      "start_date": "2025-08-19",
+      "end_date": "2025-08-20",
+      "target_year": 2025,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Windsor, ON / Detroit, MI",
+      "place_name": "Windsor, ON / Detroit, MI",
+      "start_date": "2026-02-06",
+      "end_date": "2026-02-08",
+      "target_year": 2026,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Windsor, ON / Detroit, MI",
+      "place_name": "Windsor, ON / Detroit, MI",
+      "start_date": "2026-03-06",
+      "end_date": "2026-03-08",
+      "target_year": 2026,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Windsor, ON / Detroit, MI",
+      "place_name": "Windsor, ON / Detroit, MI",
+      "start_date": "2026-07-24",
+      "end_date": "2026-07-26",
+      "target_year": 2026,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Windsor, ON / Detroit, MI",
+      "place_name": "Windsor, ON / Detroit, MI",
+      "start_date": "2026-08-27",
+      "end_date": "2026-08-28",
+      "target_year": 2026,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Phoenix, AZ",
+      "place_name": "Phoenix, AZ",
+      "start_date": "2021-01-04",
+      "end_date": "2021-01-06",
+      "target_year": 2021,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Bloomington / Decatur, IL",
+      "place_name": "Bloomington / Decatur, IL",
+      "start_date": "2023-09-07",
+      "end_date": "2023-09-10",
+      "target_year": 2023,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Bloomington / Decatur, IL",
+      "place_name": "Bloomington / Decatur, IL",
+      "start_date": "2024-09-05",
+      "end_date": "2024-09-08",
+      "target_year": 2024,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Bloomington / Decatur, IL",
+      "place_name": "Bloomington / Decatur, IL",
+      "start_date": "2025-09-04",
+      "end_date": "2025-09-07",
+      "target_year": 2025,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Bloomington / Decatur, IL",
+      "place_name": "Bloomington / Decatur, IL",
+      "start_date": "2026-09-03",
+      "end_date": "2026-09-06",
+      "target_year": 2026,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Columbus, OH",
+      "place_name": "Columbus, OH",
+      "start_date": "2024-08-19",
+      "end_date": "2024-08-20",
+      "target_year": 2024,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Columbus, OH",
+      "place_name": "Columbus, OH",
+      "start_date": "2025-08-15",
+      "end_date": "2025-08-16",
+      "target_year": 2025,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Columbus, OH",
+      "place_name": "Columbus, OH",
+      "start_date": "2026-02-13",
+      "end_date": "2026-02-15",
+      "target_year": 2026,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Columbus, OH",
+      "place_name": "Columbus, OH",
+      "start_date": "2026-08-17",
+      "end_date": "2026-08-18",
+      "target_year": 2026,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Warrens / Town of Lincoln, WI",
+      "place_name": "Warrens / Town of Lincoln, WI",
+      "start_date": "2023-03-10",
+      "end_date": "2023-03-12",
+      "target_year": 2023,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Fort Wayne, IN",
+      "place_name": "Fort Wayne, IN",
+      "start_date": "2026-06-11",
+      "end_date": "2026-06-13",
+      "target_year": 2026,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 2,
+      "title": "Oklahoma City, OK",
+      "place_name": "Oklahoma City, OK",
+      "start_date": "2024-08-15",
+      "end_date": "2024-08-17",
+      "target_year": 2024,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 4,
+      "title": "Salina, KS",
+      "place_name": "Salina, KS",
+      "start_date": "2016-07-18",
+      "end_date": "2016-07-18",
+      "target_year": 2016,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 4,
+      "title": "Salina, KS",
+      "place_name": "Salina, KS",
+      "start_date": "2021-07-08",
+      "end_date": "2021-07-08",
+      "target_year": 2021,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 4,
+      "title": "Stillwater, OK",
+      "place_name": "Stillwater, OK",
+      "start_date": "2024-05-12",
+      "end_date": "2024-05-13",
+      "target_year": 2024,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 4,
+      "title": "Stillwater, OK",
+      "place_name": "Stillwater, OK",
+      "start_date": "2025-08-17",
+      "end_date": "2025-08-18",
+      "target_year": 2025,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 4,
+      "title": "Bixby / Tulsa, OK",
+      "place_name": "Bixby / Tulsa, OK",
+      "start_date": "2024-07-08",
+      "end_date": "2024-07-08",
+      "target_year": 2024,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 4,
+      "title": "Bixby / Tulsa, OK",
+      "place_name": "Bixby / Tulsa, OK",
+      "start_date": "2025-05-12",
+      "end_date": "2025-05-13",
+      "target_year": 2025,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 4,
+      "title": "Grand Island, NE",
+      "place_name": "Grand Island, NE",
+      "start_date": "2023-12-11",
+      "end_date": "2023-12-11",
+      "target_year": 2023,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 4,
+      "title": "Hays, KS",
+      "place_name": "Hays, KS",
+      "start_date": "2021-10-05",
+      "end_date": "2021-10-05",
+      "target_year": 2021,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 4,
+      "title": "Pratt, KS",
+      "place_name": "Pratt, KS",
+      "start_date": "2015-08-19",
+      "end_date": "2015-08-20",
+      "target_year": 2015,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": 4,
+      "title": "Grove / Grand Lake, OK",
+      "place_name": "Grove / Grand Lake, OK",
+      "start_date": "2025-07-11",
+      "end_date": "2025-07-11",
+      "target_year": 2025,
+      "status": "past",
+      "trip_type": "sean_only"
+    },
+    {
+      "section": "sean-confirmed",
+      "title": "Northwest Arkansas / Crawford County, AR",
+      "place_name": "Northwest Arkansas / Crawford County, AR",
+      "start_date": "2026-11-13",
+      "end_date": "2026-11-15",
+      "target_year": 2026,
+      "status": "past",
+      "trip_type": "sean_only",
+      "notes": "Sean confirmed on Dec 20, 2026 that NW Arkansas 2026 is Sean solo."
+    }
+  ],
+  "pending_exact_dates": [
+    {
+      "section": 2,
+      "place_name": "Phoenix, AZ",
+      "expected_count_note": "Sean described Phoenix as 20 trips. The listed breakdown is Jul 2015; 7 in 2017 (Jul–Dec); 9 in 2018 (Jan–Dec); 3 in 2019 (Jan–Apr); and Jan 4–6, 2021. That breakdown is 21 entries. No extra trip was added or dropped.",
+      "missing_exact_dates": true,
+      "trips": [
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (Jul 2015)",
+          "place_name": "Phoenix, AZ",
+          "year": 2015,
+          "month_range": "July",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Month is known; exact days are missing."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2017 trip 1 of 7)",
+          "place_name": "Phoenix, AZ",
+          "year": 2017,
+          "month_range": "July–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2017 trip 2 of 7)",
+          "place_name": "Phoenix, AZ",
+          "year": 2017,
+          "month_range": "July–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2017 trip 3 of 7)",
+          "place_name": "Phoenix, AZ",
+          "year": 2017,
+          "month_range": "July–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2017 trip 4 of 7)",
+          "place_name": "Phoenix, AZ",
+          "year": 2017,
+          "month_range": "July–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2017 trip 5 of 7)",
+          "place_name": "Phoenix, AZ",
+          "year": 2017,
+          "month_range": "July–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2017 trip 6 of 7)",
+          "place_name": "Phoenix, AZ",
+          "year": 2017,
+          "month_range": "July–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2017 trip 7 of 7)",
+          "place_name": "Phoenix, AZ",
+          "year": 2017,
+          "month_range": "July–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2018 trip 1 of 9)",
+          "place_name": "Phoenix, AZ",
+          "year": 2018,
+          "month_range": "January–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2018 trip 2 of 9)",
+          "place_name": "Phoenix, AZ",
+          "year": 2018,
+          "month_range": "January–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2018 trip 3 of 9)",
+          "place_name": "Phoenix, AZ",
+          "year": 2018,
+          "month_range": "January–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2018 trip 4 of 9)",
+          "place_name": "Phoenix, AZ",
+          "year": 2018,
+          "month_range": "January–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2018 trip 5 of 9)",
+          "place_name": "Phoenix, AZ",
+          "year": 2018,
+          "month_range": "January–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2018 trip 6 of 9)",
+          "place_name": "Phoenix, AZ",
+          "year": 2018,
+          "month_range": "January–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2018 trip 7 of 9)",
+          "place_name": "Phoenix, AZ",
+          "year": 2018,
+          "month_range": "January–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2018 trip 8 of 9)",
+          "place_name": "Phoenix, AZ",
+          "year": 2018,
+          "month_range": "January–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2018 trip 9 of 9)",
+          "place_name": "Phoenix, AZ",
+          "year": 2018,
+          "month_range": "January–December",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2019 trip 1 of 3)",
+          "place_name": "Phoenix, AZ",
+          "year": 2019,
+          "month_range": "January–April",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2019 trip 2 of 3)",
+          "place_name": "Phoenix, AZ",
+          "year": 2019,
+          "month_range": "January–April",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        },
+        {
+          "section": 2,
+          "title": "Phoenix, AZ (2019 trip 3 of 3)",
+          "place_name": "Phoenix, AZ",
+          "year": 2019,
+          "month_range": "January–April",
+          "start_date": null,
+          "end_date": null,
+          "status": "past",
+          "trip_type": "sean_only",
+          "missing_exact_dates": true,
+          "notes": "Exact days were not in the candidate summary. Timeline export files were not available, so days were not invented."
+        }
+      ]
+    },
+    {
+      "section": 4,
+      "place_name": "Wichita, KS",
+      "expected_count": 30,
+      "years": "2013–2026",
+      "missing_exact_dates": true,
+      "notes": "Exact dates for these repeated regional trips should come from Timeline travel_windows.json or unmatched_dest_clusters.json. Those files were not available, so dates were not invented and visits were not merged."
+    },
+    {
+      "section": 4,
+      "place_name": "Lincoln, NE",
+      "expected_count": 24,
+      "years": "2013–2025",
+      "missing_exact_dates": true,
+      "notes": "Exact dates missing; Timeline files were not available."
+    },
+    {
+      "section": 4,
+      "place_name": "Omaha, NE",
+      "expected_count": 8,
+      "years": "2014–2025",
+      "missing_exact_dates": true,
+      "notes": "Exact dates missing; Timeline files were not available."
+    },
+    {
+      "section": 4,
+      "place_name": "Manhattan, KS",
+      "expected_count": 6,
+      "years": "2013–2022",
+      "missing_exact_dates": true,
+      "notes": "Exact dates missing; Timeline files were not available."
+    }
+  ]
+}

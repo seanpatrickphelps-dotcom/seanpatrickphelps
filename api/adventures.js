@@ -23,6 +23,20 @@ export default async function handler(req, res) {
   }
 }
 
+function relatedForTripIds(related, tripIds) {
+  const ids = new Set((tripIds || []).map((id) => Number(id)));
+  const keep = (rows) => (rows || []).filter((row) => ids.has(Number(row.trip_id)));
+  return {
+    places: keep(related.places),
+    memories: keep(related.memories),
+    days: keep(related.days),
+    photos: keep(related.photos),
+    links: keep(related.links),
+    votes: keep(related.votes),
+    comments: keep(related.comments),
+  };
+}
+
 async function getAdventures(req, res, member) {
   if (req.query?.geocode) return geocode(req, res);
   const related = await store.related();
@@ -32,13 +46,15 @@ async function getAdventures(req, res, member) {
     const trip = await store.tripById(req.query.id);
     if (!tripVisibleTo(trip, member)) return json(res, 404, { error: "That adventure is not here." });
     return json(res, 200, {
-      trip: decorateTrip(trip, related, byId, member),
+      trip: decorateTrip(trip, relatedForTripIds(related, [trip.id]), byId, member),
       members: members.map(publicMember),
       me: publicMember(member),
       can_see_solo: canSeeSoloTrips(member),
     });
   }
-  const trips = visibleTrips(await store.listTrips(), member).map((trip) => decorateTrip(trip, related, byId, member, { brief: true }));
+  const visible = visibleTrips(await store.listTrips(), member);
+  const scoped = relatedForTripIds(related, visible.map((trip) => trip.id));
+  const trips = visible.map((trip) => decorateTrip(trip, scoped, byId, member, { brief: true }));
   return json(res, 200, {
     trips,
     members: members.map(publicMember),
@@ -59,7 +75,7 @@ async function visibleTripOr404(id, member, res) {
 
 function denySoloWrite(member, tripType, existingTrip, res) {
   if (!soloWriteDenied(member, tripType, existingTrip)) return false;
-  json(res, 403, { error: "Solo trips stay on Sean's account." });
+  json(res, 403, { error: "Sean Only trips stay on Sean's account." });
   return true;
 }
 

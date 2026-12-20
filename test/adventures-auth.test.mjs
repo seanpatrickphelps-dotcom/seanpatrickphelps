@@ -130,9 +130,10 @@ test("P.H.E.L.P.S. tags and trip validation", () => {
   assert.equal(cleanTripType("nope"), null);
   assert.equal(tripPatch({ title: "Default crew" }).patch.trip_type, "all_family");
   assert.equal(tripPatch({ title: "Weekend", trip_type: "weekend_holiday" }).patch.trip_type, "weekend_holiday");
-  assert.equal(tripPatch({ title: "Solo later", trip_type: "solo" }).patch.trip_type, "solo");
+  assert.equal(tripPatch({ title: "Solo later", trip_type: "sean_only" }).patch.trip_type, "sean_only");
+  assert.equal(tripPatch({ title: "Legacy solo", trip_type: "solo" }).patch.trip_type, "sean_only");
   assert.equal(tripPatch({ title: "Dad trip", trip_type: "dad_son" }).patch.trip_type, "dad_son");
-  assert.equal(tripPatch({ title: "Bad", trip_type: "friends" }).error, "Trip type must be all_family, couple, weekend_holiday, dad_son, mom_son, or solo.");
+  assert.equal(tripPatch({ title: "Bad", trip_type: "friends" }).error, "Trip type must be all_family, couple, weekend_holiday, dad_son, mom_son, or sean_only.");
   assert.equal(canEditEntry({ id: 3, role: "member" }, 3), true);
   assert.equal(canEditEntry({ id: 3, role: "member" }, 1), false);
   assert.equal(canEditEntry({ id: 1, role: "admin" }, 3), true);

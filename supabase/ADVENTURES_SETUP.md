@@ -25,7 +25,7 @@ That file:
 - Creates `adventures_*` tables
 - Seeds Sean, Tiffany, Noah, Luca, and Ezra with **no passwords**
 - Adds `trip_type` on each adventure: `all_family` (default), `couple` (Sean & Tiff), or `weekend_holiday`
-- The later Who migration can also allow `dad_son`, `mom_son`, and `solo`. Solo trips are returned only to Sean.
+- The later Who migration can also allow `dad_son`, `mom_son`, and `sean_only`. Sean Only trips are returned only to Sean. Do not apply `supabase/migrations/20261220_adventures_trip_who.sql` until that privacy change is reviewed. Candidate Sean-only trips live in `supabase/imports/sean_only_trips.json` and must not be inserted until the privacy change is live.
 - The second file adds optional `visit_status`, `pin_color`, and `sort_order` on `adventures_places`. The app still works if that file has not been run yet.
 - Creates the private Storage bucket `adventures-photos`
 - Enables RLS and revokes `anon` / `authenticated` table access
