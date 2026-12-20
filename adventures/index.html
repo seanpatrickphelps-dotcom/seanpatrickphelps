@@ -62,6 +62,7 @@
   </header>
   <nav class="tabs desk" id="tabs">
     <button data-tab="map" class="on" type="button">Map</button>
+    <button data-tab="trips" type="button">Trips</button>
     <button data-tab="scrapbook" type="button">Scrapbook</button>
     <button data-tab="plan" type="button">Plan</button>
     <button data-tab="import" type="button">Import</button>
@@ -121,8 +122,8 @@
       <div class="park-list desk hidden" id="parkList"></div>
     </section>
 
-    <section class="panel phone" id="panel-trips">
-      <header class="phone-head">
+    <section class="panel" id="panel-trips">
+      <header class="phone-head trips-head">
         <div>
           <div class="mono">Phelps family</div>
           <h1>Trips</h1>
@@ -131,17 +132,13 @@
       </header>
       <label class="sr-only" for="tripSearch">Search trips</label>
       <input id="tripSearch" type="search" placeholder="Search past, upcoming, and dream trips" enterkeyhint="search">
-      <div class="chip-scroll" id="tripStatusChips">
-        <button type="button" data-trip-status="" class="on">All</button>
-        <button type="button" data-trip-status="past">Past</button>
-        <button type="button" data-trip-status="upcoming">Upcoming</button>
-        <button type="button" data-trip-status="idea">Dream</button>
-      </div>
-      <div class="chip-scroll" id="tripCrewChips">
-        <button type="button" data-crew="" class="on">All crews</button>
-        <button type="button" data-crew="all_family">All Family</button>
-        <button type="button" data-crew="couple">Sean &amp; Tiff</button>
-        <button type="button" data-crew="weekend_holiday">Weekend &amp; Holiday</button>
+      <div class="trip-filter" id="tripFilter">
+        <button type="button" id="tripFilterBtn" class="trip-filter-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="tripFilterMenu">
+          <span id="tripFilterLabel">Filter trips</span>
+          <span class="trip-filter-caret" aria-hidden="true">▾</span>
+        </button>
+        <button type="button" id="tripFilterClear" class="trip-filter-clear hidden">Clear filters</button>
+        <div id="tripFilterMenu" class="apple-menu hidden" role="menu" aria-label="Trip filters" tabindex="-1"></div>
       </div>
       <div class="cards mobile-cards" id="mobileTripCards"></div>
     </section>

@@ -14,11 +14,18 @@ Then run the additive stop-status migration:
 
 `supabase/migrations/20261219_adventures_place_status.sql`
 
+Then, when you are ready to store Dad & Son, Mom & Son, or Sean-only Solo trips, run:
+
+`supabase/migrations/20261220_adventures_trip_who.sql`
+
+That file only widens the `trip_type` check. It does not reclassify or delete existing trips. The Trips filter menu works before that file is run; Dad & Son, Mom & Son, and Solo simply match no current records.
+
 That file:
 
 - Creates `adventures_*` tables
 - Seeds Sean, Tiffany, Noah, Luca, and Ezra with **no passwords**
 - Adds `trip_type` on each adventure: `all_family` (default), `couple` (Sean & Tiff), or `weekend_holiday`
+- The later Who migration can also allow `dad_son`, `mom_son`, and `solo`. Solo trips are returned only to Sean.
 - The second file adds optional `visit_status`, `pin_color`, and `sort_order` on `adventures_places`. The app still works if that file has not been run yet.
 - Creates the private Storage bucket `adventures-photos`
 - Enables RLS and revokes `anon` / `authenticated` table access

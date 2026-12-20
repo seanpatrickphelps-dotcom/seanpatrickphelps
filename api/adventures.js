@@ -3,9 +3,10 @@
 // GET  /api/adventures?geocode=        -> place search (auth required)
 // POST /api/adventures                 -> { action, ... }
 import {
-  canEditEntry, cleanDate, cleanText, cleanTripType, cleanUrl, decoratePlace, defaultVisitStatus,
+  canEditEntry, canSeeSoloTrips, cleanDate, cleanText, cleanTripType, cleanUrl, decoratePlace, defaultVisitStatus,
   inferLinkKind, isAdmin, json, LINK_KINDS, migrationMessage, placePatch, publicMember, readBody,
-  sortPlaces, tripCoverPhoto, tripPatch, tripPostcardAddressee, tripYear,
+  soloWriteDenied, sortPlaces, tripCoverPhoto, tripPatch, tripPostcardAddressee, tripVisibleTo, tripYear,
+  visibleTrips,
 } from "../lib/adventures.js";
 import { requireMember } from "../lib/adventures-auth.js";
 import { store } from "../lib/adventures-store.js";
@@ -29,16 +30,37 @@ async function getAdventures(req, res, member) {
   const byId = Object.fromEntries(members.map((m) => [m.id, publicMember(m)]));
   if (req.query?.id) {
     const trip = await store.tripById(req.query.id);
-    if (!trip) return json(res, 404, { error: "That adventure is not here." });
-    return json(res, 200, { trip: decorateTrip(trip, related, byId, member), members: members.map(publicMember), me: publicMember(member) });
+    if (!tripVisibleTo(trip, member)) return json(res, 404, { error: "That adventure is not here." });
+    return json(res, 200, {
+      trip: decorateTrip(trip, related, byId, member),
+      members: members.map(publicMember),
+      me: publicMember(member),
+      can_see_solo: canSeeSoloTrips(member),
+    });
   }
-  const trips = (await store.listTrips()).map((trip) => decorateTrip(trip, related, byId, member, { brief: true }));
+  const trips = visibleTrips(await store.listTrips(), member).map((trip) => decorateTrip(trip, related, byId, member, { brief: true }));
   return json(res, 200, {
     trips,
     members: members.map(publicMember),
     me: publicMember(member),
+    can_see_solo: canSeeSoloTrips(member),
     national_parks: matchNationalParks(trips),
   });
+}
+
+async function visibleTripOr404(id, member, res) {
+  const trip = await store.tripById(id);
+  if (!tripVisibleTo(trip, member)) {
+    json(res, 404, { error: "That adventure is not here." });
+    return null;
+  }
+  return trip;
+}
+
+function denySoloWrite(member, tripType, existingTrip, res) {
+  if (!soloWriteDenied(member, tripType, existingTrip)) return false;
+  json(res, 403, { error: "Solo trips stay on Sean's account." });
+  return true;
 }
 
 function decorateTrip(trip, related, byId, me, { brief = false } = {}) {
@@ -84,6 +106,7 @@ async function postAdventures(req, res, member) {
   if (action === "create") {
     const { patch, error } = tripPatch(body);
     if (error) return json(res, 400, { error });
+    if (denySoloWrite(member, patch.trip_type, null, res)) return;
     const trip = await store.insertTrip({ ...patch, created_by: member.id });
     if (trip.lat != null && trip.lng != null) {
       await store.insertPlace({
@@ -95,16 +118,17 @@ async function postAdventures(req, res, member) {
     return json(res, 200, { trip });
   }
   if (action === "update") {
-    const trip = await store.tripById(body.id);
-    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const trip = await visibleTripOr404(body.id, member, res);
+    if (!trip) return;
     const { patch, error } = tripPatch(body, { partial: true });
     if (error) return json(res, 400, { error });
+    if (denySoloWrite(member, patch.trip_type, trip, res)) return;
     const saved = await store.updateTrip(trip.id, patch);
     return json(res, 200, { trip: saved });
   }
   if (action === "delete") {
-    const trip = await store.tripById(body.id);
-    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const trip = await visibleTripOr404(body.id, member, res);
+    if (!trip) return;
     if (!isAdmin(member) && Number(trip.created_by) !== Number(member.id)) {
       return json(res, 403, { error: "Only Sean or Tiffany can delete someone else's adventure." });
     }
@@ -112,8 +136,8 @@ async function postAdventures(req, res, member) {
     return json(res, 200, { ok: true });
   }
   if (action === "graduate") {
-    const trip = await store.tripById(body.id);
-    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const trip = await visibleTripOr404(body.id, member, res);
+    if (!trip) return;
     const saved = await store.updateTrip(trip.id, {
       status: "past",
       start_date: cleanDate(body.start_date) || trip.start_date,
@@ -123,13 +147,14 @@ async function postAdventures(req, res, member) {
     return json(res, 200, { trip: saved });
   }
   if (action === "memory") {
-    const trip = await store.tripById(body.trip_id);
-    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const trip = await visibleTripOr404(body.trip_id, member, res);
+    if (!trip) return;
     const text = cleanText(body.body, 4000);
     if (!text) return json(res, 400, { error: "Write a memory first." });
     if (body.id) {
       const existing = await store.memoryById(body.id);
       if (!existing) return json(res, 404, { error: "That memory is gone." });
+      if (!(await visibleTripOr404(existing.trip_id, member, res))) return;
       if (!canEditEntry(member, existing.member_id)) return json(res, 403, { error: "You can edit your own memories." });
       return json(res, 200, { memory: await store.updateMemory(existing.id, { body: text }) });
     }
@@ -139,13 +164,14 @@ async function postAdventures(req, res, member) {
   if (action === "delete-memory") {
     const existing = await store.memoryById(body.id);
     if (!existing) return json(res, 404, { error: "That memory is gone." });
+    if (!(await visibleTripOr404(existing.trip_id, member, res))) return;
     if (!canEditEntry(member, existing.member_id)) return json(res, 403, { error: "You can delete your own memories." });
     await store.deleteMemory(existing.id);
     return json(res, 200, { ok: true });
   }
   if (action === "day") {
-    const trip = await store.tripById(body.trip_id);
-    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const trip = await visibleTripOr404(body.trip_id, member, res);
+    if (!trip) return;
     const day_number = Number(body.day_number);
     if (!Number.isInteger(day_number) || day_number < 1 || day_number > 60) return json(res, 400, { error: "Day number must be 1 to 60." });
     const day = await store.upsertDay({
@@ -155,12 +181,15 @@ async function postAdventures(req, res, member) {
     return json(res, 200, { day });
   }
   if (action === "delete-day") {
-    await store.deleteDay(body.id);
+    const day = await store.dayById(body.id);
+    if (!day) return json(res, 404, { error: "That itinerary day is gone." });
+    if (!(await visibleTripOr404(day.trip_id, member, res))) return;
+    await store.deleteDay(day.id);
     return json(res, 200, { ok: true });
   }
   if (action === "link") {
-    const trip = await store.tripById(body.trip_id);
-    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const trip = await visibleTripOr404(body.trip_id, member, res);
+    if (!trip) return;
     const url = cleanUrl(body.url);
     if (!url) return json(res, 400, { error: "Paste a full http(s) link." });
     const kind = LINK_KINDS.includes(body.kind) ? body.kind : inferLinkKind(url);
@@ -172,19 +201,20 @@ async function postAdventures(req, res, member) {
   if (action === "delete-link") {
     const link = await store.linkById(body.id);
     if (!link) return json(res, 404, { error: "That link is gone." });
+    if (!(await visibleTripOr404(link.trip_id, member, res))) return;
     if (!canEditEntry(member, link.member_id)) return json(res, 403, { error: "You can remove your own links." });
     await store.deleteLink(link.id);
     return json(res, 200, { ok: true });
   }
   if (action === "vote") {
-    const trip = await store.tripById(body.trip_id);
-    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const trip = await visibleTripOr404(body.trip_id, member, res);
+    if (!trip) return;
     const result = await store.toggleVote(trip.id, member.id);
     return json(res, 200, result);
   }
   if (action === "comment") {
-    const trip = await store.tripById(body.trip_id);
-    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const trip = await visibleTripOr404(body.trip_id, member, res);
+    if (!trip) return;
     const text = cleanText(body.body, 2000);
     if (!text) return json(res, 400, { error: "Write a comment first." });
     const comment = await store.insertComment({ trip_id: trip.id, member_id: member.id, body: text });
@@ -193,13 +223,14 @@ async function postAdventures(req, res, member) {
   if (action === "delete-comment") {
     const comment = await store.commentById(body.id);
     if (!comment) return json(res, 404, { error: "That comment is gone." });
+    if (!(await visibleTripOr404(comment.trip_id, member, res))) return;
     if (!canEditEntry(member, comment.member_id)) return json(res, 403, { error: "You can delete your own comments." });
     await store.deleteComment(comment.id);
     return json(res, 200, { ok: true });
   }
   if (action === "place") {
-    const trip = await store.tripById(body.trip_id);
-    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const trip = await visibleTripOr404(body.trip_id, member, res);
+    if (!trip) return;
     const { patch, error } = placePatch({
       ...body,
       name: body.name || trip.title,
@@ -218,8 +249,8 @@ async function postAdventures(req, res, member) {
   if (action === "update-place") {
     const existing = await store.placeById(body.id);
     if (!existing) return json(res, 404, { error: "That stop is gone." });
-    const trip = await store.tripById(existing.trip_id);
-    if (!trip) return json(res, 404, { error: "That adventure is not here." });
+    const trip = await visibleTripOr404(existing.trip_id, member, res);
+    if (!trip) return;
     const { patch, error } = placePatch(body, { partial: true });
     if (error) return json(res, 400, { error });
     const place = await store.updatePlace(existing.id, patch);
@@ -228,6 +259,7 @@ async function postAdventures(req, res, member) {
   if (action === "delete-place") {
     const existing = await store.placeById(body.id);
     if (!existing) return json(res, 404, { error: "That stop is gone." });
+    if (!(await visibleTripOr404(existing.trip_id, member, res))) return;
     await store.deletePlace(existing.id);
     return json(res, 200, { ok: true });
   }
