@@ -57,6 +57,7 @@ const state = {
   addMode: "",
   addTripId: null,
   postcardTripId: null,
+  drawerEdit: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -708,18 +709,189 @@ function pinMediaList(stop) {
   return Array.isArray(stop?.media) ? stop.media : [];
 }
 
-function pinMediaHtml(stop, { limit = 8 } = {}) {
+function pinMediaHtml(stop, { limit = 8, quiet = false } = {}) {
   const media = pinMediaList(stop);
   if (!media.length) return "";
-  const shown = media.slice(0, limit);
+  const shown = limit > 0 ? media.slice(0, limit) : media;
   const extra = (stop.media_count || media.length) - shown.length;
   return `<div class="pin-media" data-pin-media-strip="${stop.id}">
     ${shown.map((item) => `<button type="button" data-pin-media="${item.id}" data-pin-video="${item.is_video ? "1" : "0"}" aria-label="${esc(item.caption || (item.is_video ? "Play stop video" : "Open stop photo"))}">
-      <img src="${esc(item.thumb_url)}" alt="${esc(item.caption || (item.is_video ? "Stop video" : "Stop photo"))}">
+      <img src="${esc(item.thumb_url)}" alt="${esc(item.caption || (item.is_video ? "Stop video" : "Stop photo"))}" loading="lazy">
       ${item.is_video ? `<span class="pin-media-play" aria-hidden="true">▶</span>` : ""}
     </button>`).join("")}
   </div>
-  <p class="pin-media-count">${stop.media_count || media.length} item${(stop.media_count || media.length) === 1 ? "" : "s"} from this stop${extra > 0 ? ` · ${extra} more on the trip page` : ""}</p>`;
+  ${quiet ? "" : `<p class="pin-media-count">${stop.media_count || media.length} item${(stop.media_count || media.length) === 1 ? "" : "s"} from this stop${extra > 0 ? ` · ${extra} more on the trip page` : ""}</p>`}`;
+}
+
+function tripMetaLine(trip) {
+  return [postcardAddressee(trip).label, trip?.place_name, drawerDates(trip)].filter(Boolean);
+}
+
+function tripMetaHtml(trip) {
+  const whoPlace = [postcardAddressee(trip).label, trip?.place_name].filter(Boolean).join(" · ");
+  const dates = drawerDates(trip);
+  return `${whoPlace ? `<p class="trip-meta">${esc(whoPlace)}</p>` : ""}${dates ? `<p class="trip-meta">${esc(dates)}</p>` : ""}`;
+}
+
+function tripUploadedPhotosHtml(trip) {
+  const photos = trip?.photos || [];
+  if (!photos.length) return "";
+  return `<div class="trip-photo-row pin-media" aria-label="Trip photos">
+    ${photos.map((photo) => `<button type="button" data-trip-photo="${photo.id}" aria-label="${esc(photo.caption || "Trip photo")}">
+      <img src="${esc(photo.url)}" alt="${esc(photo.caption || "Trip photo")}" loading="lazy">
+    </button>`).join("")}
+  </div>`;
+}
+
+function isPhotoAlbumLink(link) {
+  const url = String(link?.url || "");
+  return link?.kind === "photos" || /photos\.google\.|photos\.app\.goo\.gl/i.test(url);
+}
+
+function isMapLink(link) {
+  const url = String(link?.url || "");
+  const title = String(link?.title || "");
+  return /maps\.google\.|google\.com\/maps|maps\.app\.goo\.gl/i.test(url) || /\bmap\b/i.test(title);
+}
+
+function tripMapLinks(trip) {
+  return (trip?.links || []).filter((link) => isMapLink(link) && !isPhotoAlbumLink(link));
+}
+
+function tripPlainLinksHtml(trip) {
+  const rows = [];
+  (trip?.links || []).filter(isPhotoAlbumLink).forEach((link) => {
+    rows.push(`<a class="trip-album-link" href="${esc(link.url)}" target="_blank" rel="noopener">${esc(link.title || "Photo album")}</a>`);
+  });
+  if (trip?.itinerary_doc_url) {
+    rows.push(`<a href="${esc(trip.itinerary_doc_url)}" target="_blank" rel="noopener">Itinerary</a>`);
+  }
+  (trip?.links || []).filter((link) => !isPhotoAlbumLink(link) && !isMapLink(link)).forEach((link) => {
+    rows.push(`<a href="${esc(link.url)}" target="_blank" rel="noopener">${esc(link.title || link.url)}</a>`);
+  });
+  if (!rows.length) return "";
+  return `<div class="trip-plain-links">${rows.map((row) => `<p>${row}</p>`).join("")}</div>`;
+}
+
+function stopMediaHtml(stop, { edit = false } = {}) {
+  const media = pinMediaList(stop);
+  if (!media.length) return "";
+  const limit = edit ? 0 : 4;
+  const shown = limit > 0 ? media.slice(0, limit) : media;
+  const extra = media.length - shown.length;
+  return `<div class="pin-media stop-thumbs" data-pin-media-strip="${stop.id}">
+    ${shown.map((item) => `<button type="button" data-pin-media="${item.id}" data-pin-video="${item.is_video ? "1" : "0"}" aria-label="${esc(item.caption || (item.is_video ? "Play stop video" : "Open stop photo"))}">
+      <img src="${esc(item.thumb_url)}" alt="${esc(item.caption || (item.is_video ? "Stop video" : "Stop photo"))}" loading="lazy">
+      ${item.is_video ? `<span class="pin-media-play" aria-hidden="true">▶</span>` : ""}
+    </button>`).join("")}
+    ${extra > 0 ? `<button type="button" class="pin-media-more" data-expand-media="${stop.id}" aria-label="Show ${extra} more photos">+${extra}</button>` : ""}
+  </div>`;
+}
+
+function tripDaysHtml(trip) {
+  const days = trip?.days || [];
+  if (!days.length) return "";
+  return `<div class="section trip-quiet-section"><h3>Itinerary</h3>
+    ${days.map((day) => `<div class="memory quiet"><b>Day ${day.day_number}${day.title ? " · " + esc(day.title) : ""}</b><p>${esc(day.notes || "")}</p></div>`).join("")}
+  </div>`;
+}
+
+function tripMemoriesHtml(trip, { edit = false } = {}) {
+  const memories = trip?.memories || [];
+  if (!memories.length && !edit) return "";
+  return `<div class="section trip-quiet-section"><h3>Memories</h3>
+    ${memories.map((memory) => `<div class="memory quiet"><b>${esc(memory.author?.display_name || "Family")}</b><p>${esc(memory.body)}</p></div>`).join("")}
+    ${edit ? `<textarea id="memoryBody" placeholder="A favorite moment from ${esc(state.me.display_name)}"></textarea>
+      <button class="btn sm" id="saveMemory" type="button">Add my memory</button>` : ""}
+  </div>`;
+}
+
+function tripCommentsHtml(trip, { edit = false } = {}) {
+  if (trip?.status === "past") return "";
+  const comments = trip?.comments || [];
+  if (!comments.length && !edit) return "";
+  return `<div class="section trip-quiet-section"><h3>Planning comments</h3>
+    ${comments.map((comment) => `<div class="comment"><b>${esc(comment.author?.display_name || "")}</b><p>${esc(comment.body)}</p></div>`).join("")}
+    ${edit ? `<textarea id="commentBody" placeholder="A thought about this trip"></textarea>
+      <button class="btn sm" id="saveComment" type="button">Comment</button>` : ""}
+  </div>`;
+}
+
+function tripStopCardHtml(trip, place, index, { edit = false } = {}) {
+  const media = stopMediaHtml(place, { edit });
+  if (!edit) {
+    return `<div class="stop-card quiet" data-stop="${place.id}">
+      <b>${index + 1}. ${esc(place.name)}</b>
+      ${media}
+    </div>`;
+  }
+  return `<div class="stop-card" data-stop="${place.id}">
+    <b>${index + 1}. ${esc(place.name)}</b>
+    <p class="hint">${esc(place.note || "No note")} · ${esc(place.source || "manual")} · ${Number(place.lat).toFixed(4)}, ${Number(place.lng).toFixed(4)}</p>
+    ${media || `<p class="hint pin-media-empty">No photos or videos on this stop yet.</p>`}
+    ${pinMediaFormHtml(place)}
+    <div class="row">
+      <button class="chip${visitStatus(place, trip) === "visited" ? " on" : ""}" data-stop-status="visited" data-id="${place.id}" type="button">Visited</button>
+      <button class="chip${visitStatus(place, trip) === "favorite" ? " on" : ""}" data-stop-status="favorite" data-id="${place.id}" type="button">Favorite</button>
+      <button class="chip${visitStatus(place, trip) === "planned" ? " on" : ""}" data-stop-status="planned" data-id="${place.id}" type="button">Want to Go</button>
+      <button class="btn sm ghost" data-edit-stop="${place.id}" type="button">Edit</button>
+      <button class="btn sm ghost" data-delete-stop="${place.id}" type="button">Remove</button>
+    </div>
+    <div class="hidden" data-stop-edit="${place.id}">
+      <input data-stop-name="${place.id}" value="${esc(place.name)}">
+      <textarea data-stop-note="${place.id}" placeholder="Note">${esc(place.note || "")}</textarea>
+      <div class="grid2"><input data-stop-lat="${place.id}" value="${place.lat}"><input data-stop-lng="${place.id}" value="${place.lng}"></div>
+      <button class="btn sm" data-save-stop="${place.id}" type="button">Save stop</button>
+    </div>
+  </div>`;
+}
+
+function tripStopsHtml(trip, { edit = false } = {}) {
+  const places = trip?.places || [];
+  if (!places.length && !edit) return "";
+  return `<div class="section"><h3>Stops</h3>
+    ${places.map((place, index) => tripStopCardHtml(trip, place, index, { edit })).join("") || `<p class="hint">No stop pins yet. Add the places from this trip.</p>`}
+    ${edit ? `<input id="stopName" placeholder="Stop name">
+      <input id="stopNote" placeholder="Note">
+      <div class="row">
+        <input class="grow" id="stopPlace" placeholder="Search a place">
+        <button class="btn sm ghost" id="searchStop" type="button">Search</button>
+      </div>
+      <div id="stopResults"></div>
+      <div class="grid2"><input id="stopLat" placeholder="Latitude" inputmode="decimal"><input id="stopLng" placeholder="Longitude" inputmode="decimal"></div>
+      <select id="stopStatus">
+        <option value="visited">Visited</option>
+        <option value="favorite">Favorite</option>
+        <option value="planned">Want to Go</option>
+      </select>
+      <button class="btn sm" id="saveStop" type="button">Add stop pin</button>` : ""}
+  </div>`;
+}
+
+function tripEditFormsHtml(trip) {
+  return `<div class="section trip-edit-forms">
+    <h3>Add to this trip</h3>
+    <div class="grid2"><input id="dayNum" placeholder="Day #" inputmode="numeric"><input id="dayTitle" placeholder="Day title"></div>
+    <textarea id="dayNotes" placeholder="What happens this day"></textarea>
+    <button class="btn sm" id="saveDay" type="button">Save day</button>
+    <input id="photoFile" type="file" accept="image/*">
+    <input id="photoCaption" placeholder="Caption">
+    <button class="btn sm" id="savePhoto" type="button">Upload photo</button>
+    <input id="linkUrl" placeholder="Google Photos, Drive, or YouTube link">
+    <input id="linkTitle" placeholder="Title">
+    <button class="btn sm" id="saveLink" type="button">Add link</button>
+  </div>`;
+}
+
+function tripBrowseHtml(trip, { edit = false } = {}) {
+  const photos = tripUploadedPhotosHtml(trip);
+  const links = tripPlainLinksHtml(trip);
+  return `${photos || links ? `<div class="trip-media-block">${links}${photos}</div>` : ""}
+    ${tripStopsHtml(trip, { edit })}
+    ${tripMemoriesHtml(trip, { edit })}
+    ${tripDaysHtml(trip)}
+    ${tripCommentsHtml(trip, { edit })}
+    ${edit ? tripEditFormsHtml(trip) : ""}`;
 }
 
 function pinMediaFormHtml(stop) {
@@ -748,6 +920,25 @@ function openPinMedia(id, isVideo) {
     ? `<video src="${esc(media?.video_url || `/api/adventures-place-media?id=${id}&size=video`)}" poster="${esc(media?.thumb_url || "")}" controls playsinline></video>`
     : `<img src="${esc(media?.url || `/api/adventures-place-media?id=${id}&size=full`)}" alt="${esc(title)}">`;
   layer.classList.remove("hidden");
+}
+
+function openTripPhoto(id) {
+  const layer = $("pinMediaLayer");
+  if (!layer) return;
+  const photo = findTripPhoto(id);
+  const title = photo?.caption || "Trip photo";
+  $("pinMediaTitle").textContent = title;
+  $("pinMediaBody").innerHTML = `<img src="${esc(photo?.url || `/api/adventures-photo?id=${id}`)}" alt="${esc(title)}">`;
+  layer.classList.remove("hidden");
+}
+
+function findTripPhoto(id) {
+  const trips = [state.trip, ...(state.trips || [])].filter(Boolean);
+  for (const trip of trips) {
+    const hit = (trip.photos || []).find((item) => Number(item.id) === Number(id));
+    if (hit) return hit;
+  }
+  return null;
 }
 
 function closePinMedia() {
@@ -954,27 +1145,7 @@ function renderPostcard(trip) {
 }
 
 function renderPostcardFullDetails(trip) {
-  const memories = trip.memories || [];
-  const days = trip.days || [];
-  const photos = trip.photos || [];
-  const links = trip.links || [];
-  $("postcardFullDetails").innerHTML = `
-    <div class="section"><h3>Itinerary</h3>
-      ${trip.itinerary_doc_url ? `<p><a href="${esc(trip.itinerary_doc_url)}" target="_blank" rel="noopener">Open itinerary doc</a></p>` : ""}
-      ${days.map((d) => `<div class="memory"><b>Day ${d.day_number}${d.title ? " · " + esc(d.title) : ""}</b><p>${esc(d.notes || "")}</p></div>`).join("") || `<p class="hint">No itinerary days yet.</p>`}
-    </div>
-    <div class="section"><h3>Family memories</h3>
-      ${memories.map((m) => `<div class="memory"><b>${esc(m.author?.display_name || "Family")}</b><p>${esc(m.body)}</p></div>`).join("") || `<p class="hint">No memories yet.</p>`}
-    </div>
-    <div class="section"><h3>Photos</h3>
-      <div class="photos">${photos.map((p) => `<figure><img src="${esc(p.url)}" alt="${esc(p.caption || "Trip photo")}"><figcaption>${esc(p.caption || "")}</figcaption></figure>`).join("") || `<p class="hint">No photos yet.</p>`}</div>
-    </div>
-    <div class="section"><h3>Albums & videos</h3>
-      ${links.map((l) => `<p><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title || l.url)}</a></p>`).join("") || `<p class="hint">No album links yet.</p>`}
-    </div>
-    <div class="section"><h3>Stops</h3>
-      ${(trip.places || []).map((p, i) => `<div class="stop-card"><b>${i + 1}. ${esc(p.name)}</b><p class="hint">${esc(p.note || "No note")}</p>${pinMediaHtml(p, { limit: 12 }) || `<p class="hint pin-media-empty">No photos or videos on this stop yet.</p>`}</div>`).join("") || `<p class="hint">No stop pins yet.</p>`}
-    </div>`;
+  $("postcardFullDetails").innerHTML = tripBrowseHtml(trip, { edit: false });
 }
 
 async function openPostcard(id) {
@@ -1075,6 +1246,11 @@ $("peekBody").onclick = (e) => {
     openPinMedia(mediaBtn.dataset.pinMedia, mediaBtn.dataset.pinVideo === "1");
     return;
   }
+  const photoBtn = e.target.closest("[data-trip-photo]");
+  if (photoBtn) {
+    openTripPhoto(photoBtn.dataset.tripPhoto);
+    return;
+  }
   const open = e.target.closest("[data-peek-open]");
   const mapBtn = e.target.closest("[data-peek-map]");
   if (open && state.peek?.onOpen) state.peek.onOpen();
@@ -1083,10 +1259,31 @@ $("peekBody").onclick = (e) => {
     expandTrip(state.expandedTripId);
   }
 };
+function expandStopMedia(stopId) {
+  const trips = [state.trip, ...(state.trips || [])].filter(Boolean);
+  let stop = null;
+  for (const trip of trips) {
+    stop = (trip.places || []).find((place) => String(place.id) === String(stopId));
+    if (stop) break;
+  }
+  const strip = document.querySelector(`[data-pin-media-strip="${stopId}"]`);
+  if (!stop || !strip) return;
+  strip.outerHTML = stopMediaHtml(stop, { edit: true });
+}
+
 document.addEventListener("click", (e) => {
+  const moreBtn = e.target.closest("[data-expand-media]");
+  if (moreBtn) {
+    expandStopMedia(moreBtn.dataset.expandMedia);
+    return;
+  }
   const mediaBtn = e.target.closest("[data-pin-media]");
-  if (!mediaBtn || mediaBtn.closest("#peekBody")) return;
-  openPinMedia(mediaBtn.dataset.pinMedia, mediaBtn.dataset.pinVideo === "1");
+  if (mediaBtn && !mediaBtn.closest("#peekBody")) {
+    openPinMedia(mediaBtn.dataset.pinMedia, mediaBtn.dataset.pinVideo === "1");
+    return;
+  }
+  const photoBtn = e.target.closest("[data-trip-photo]");
+  if (photoBtn) openTripPhoto(photoBtn.dataset.tripPhoto);
 });
 document.addEventListener("submit", async (e) => {
   const form = e.target.closest("[data-pin-media-form]");
@@ -1102,7 +1299,7 @@ document.addEventListener("submit", async (e) => {
       album_item: form.album_item.value,
       is_video: form.is_video.checked,
     }) });
-    if (tripId) openTrip(tripId, { section: "stops" });
+    if (tripId) openTrip(tripId, { edit: true });
     refresh();
   } catch (err) {
     alert(err.message);
@@ -1254,122 +1451,100 @@ async function expandTrip(id) {
 }
 
 function drawerDates(t) {
-  return [t.start_date && t.end_date ? `${t.start_date} – ${t.end_date}` : t.start_date, t.target_season, t.year].filter(Boolean).join(" · ");
+  if (t.start_date && t.end_date) return formatTripRange(t.start_date, t.end_date);
+  if (t.start_date) return formatTripDay(t.start_date);
+  return [t.target_season, t.year].filter(Boolean).join(" · ");
+}
+
+function formatTripDay(value) {
+  const [year, month, day] = String(value || "").split("-");
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  if (!year || !month || !day) return String(value || "");
+  return `${months[Number(month) - 1]} ${Number(day)}, ${year}`;
+}
+
+function formatTripRange(start, end) {
+  const [startYear, startMonth, startDay] = String(start || "").split("-");
+  const [endYear, endMonth, endDay] = String(end || "").split("-");
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  if (!startYear || !endYear) return `${start} – ${end}`;
+  if (startYear === endYear && startMonth === endMonth) {
+    return `${months[Number(startMonth) - 1]} ${Number(startDay)}–${Number(endDay)}, ${startYear}`;
+  }
+  if (startYear === endYear) {
+    return `${months[Number(startMonth) - 1]} ${Number(startDay)} – ${months[Number(endMonth) - 1]} ${Number(endDay)}, ${startYear}`;
+  }
+  return `${formatTripDay(start)} – ${formatTripDay(end)}`;
+}
+
+function tripMenuHtml(trip, edit) {
+  const planning = trip.status !== "past";
+  const mapLinks = tripMapLinks(trip);
+  return `<div class="trip-menu-wrap">
+    <button class="btn sm ghost trip-menu-btn" id="tripMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tripMenu" aria-label="Trip actions">⋯</button>
+    <div id="tripMenu" class="apple-menu trip-menu hidden" role="menu" aria-label="Trip actions">
+      <button class="apple-menu-item" id="viewPinsBtn" type="button" role="menuitem">View pins on map</button>
+      ${mapLinks.map((link, index) => `<a class="apple-menu-item" href="${esc(link.url)}" target="_blank" rel="noopener" role="menuitem">${mapLinks.length > 1 ? esc(link.title || `Trip map ${index + 1}`) : "Trip map"}</a>`).join("")}
+      <button class="apple-menu-item" id="editTrip" type="button" role="menuitem">${edit ? "Done editing" : "Edit"}</button>
+      ${planning ? `<button class="apple-menu-item" id="gradTrip" type="button" role="menuitem">Graduate to Past</button>` : ""}
+      ${planning ? `<button class="apple-menu-item${trip.voted ? " on" : ""}" id="voteTrip" type="button" role="menuitem">♥ ${trip.vote_count || 0}</button>` : ""}
+      <button class="apple-menu-item" id="deleteTrip" type="button" role="menuitem">Delete</button>
+    </div>
+  </div>`;
+}
+
+function setTripMenuOpen(open) {
+  const menu = $("tripMenu");
+  const btn = $("tripMenuBtn");
+  if (!menu || !btn) return;
+  menu.classList.toggle("hidden", !open);
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
 async function openTrip(id, opts = {}) {
+  const previousId = state.trip?.id;
   const data = await api("/api/adventures?id=" + id);
   state.trip = data.trip;
   if (opts.expand) expandTrip(data.trip.id);
   hidePeek();
   closePostcard();
   const t = data.trip;
-  const tab = opts.section || state.drawerTab || "stops";
-  state.drawerTab = tab;
+  const edit = opts.edit != null ? !!opts.edit : !!state.drawerEdit && Number(previousId) === Number(id);
+  state.drawerEdit = edit;
   $("drawer").innerHTML = `
     <div class="drawer-head">
       <div>
-        <span class="status ${t.status}">${STATUS_LABEL[t.status]}</span>
-        <span class="crew ${t.trip_type || "all_family"}">${CREW_LABEL[t.trip_type] || CREW_LABEL.all_family}</span>
+        ${t.status !== "past" ? `<p class="trip-kicker">${esc(STATUS_LABEL[t.status] || "")}</p>` : ""}
         <h2>${esc(t.title)}</h2>
-        <p class="hint">${esc(t.place_name || "")}${drawerDates(t) ? " · " + drawerDates(t) : ""}</p>
+        ${tripMetaHtml(t)}
       </div>
-      <button class="btn sm ghost close-x" id="closeDrawer" type="button" aria-label="Close trip">Close</button>
+      <div class="drawer-head-actions">
+        ${tripMenuHtml(t, edit)}
+        <button class="btn sm ghost close-x" id="closeDrawer" type="button" aria-label="Close trip">×</button>
+      </div>
     </div>
-    <div class="row">
-      ${(t.values || []).map((key) => { const v = VALUES.find((x) => x.key === key); return v ? `<span class="chip"><b>${v.letter}</b>${v.label}</span>` : ""; }).join("")}
-    </div>
-    <p>${esc(t.summary || "")}</p>
-    ${t.highlights ? `<p class="hint">${esc(t.highlights)}</p>` : ""}
-    <div class="row">
-      <button class="btn sm" id="viewPinsBtn" type="button">View pins on map</button>
-      <button class="btn sm" id="editTrip" type="button">Edit</button>
-      ${t.status !== "past" ? `<button class="btn sm zion" id="gradTrip" type="button">Graduate to Past</button>` : ""}
-      ${t.status !== "past" ? `<button class="heart${t.voted ? " on" : ""}" id="voteTrip" type="button">♥ ${t.vote_count || 0}</button>` : ""}
-      <button class="btn sm ghost" id="deleteTrip" type="button">Delete</button>
-    </div>
-    <div class="drawer-tabs" id="drawerTabs">
-      <button type="button" data-drawer-tab="stops">Stops</button>
-      <button type="button" data-drawer-tab="memories">Memories</button>
-      <button type="button" data-drawer-tab="photos">Photos</button>
-      <button type="button" data-drawer-tab="links">Links</button>
-    </div>
-    <div class="section" data-drawer-pane="stops"><h3>Stops</h3>
-      ${(t.places || []).map((p, i) => `
-        <div class="stop-card" data-stop="${p.id}">
-          <b>${i + 1}. ${esc(p.name)}</b>
-          <p class="hint">${esc(p.note || "No note")} · ${esc(p.source || "manual")} · ${Number(p.lat).toFixed(4)}, ${Number(p.lng).toFixed(4)}</p>
-          ${pinMediaHtml(p, { limit: 12 }) || `<p class="hint pin-media-empty">No photos or videos on this stop yet.</p>`}
-          ${pinMediaFormHtml(p)}
-          <div class="row">
-            <button class="chip${visitStatus(p, t) === "visited" ? " on" : ""}" data-stop-status="visited" data-id="${p.id}" type="button">Visited</button>
-            <button class="chip${visitStatus(p, t) === "favorite" ? " on" : ""}" data-stop-status="favorite" data-id="${p.id}" type="button">Favorite</button>
-            <button class="chip${visitStatus(p, t) === "planned" ? " on" : ""}" data-stop-status="planned" data-id="${p.id}" type="button">Want to Go</button>
-            <button class="btn sm ghost" data-edit-stop="${p.id}" type="button">Edit</button>
-            <button class="btn sm ghost" data-delete-stop="${p.id}" type="button">Remove</button>
-          </div>
-          <div class="hidden" data-stop-edit="${p.id}">
-            <input data-stop-name="${p.id}" value="${esc(p.name)}">
-            <textarea data-stop-note="${p.id}" placeholder="Note">${esc(p.note || "")}</textarea>
-            <div class="grid2"><input data-stop-lat="${p.id}" value="${p.lat}"><input data-stop-lng="${p.id}" value="${p.lng}"></div>
-            <button class="btn sm" data-save-stop="${p.id}" type="button">Save stop</button>
-          </div>
-        </div>`).join("") || `<p class="hint">No stop pins yet. Add the places from this trip.</p>`}
-      <input id="stopName" placeholder="Stop name">
-      <input id="stopNote" placeholder="Note">
+    ${t.summary ? `<p class="trip-summary">${esc(t.summary)}</p>` : ""}
+    ${edit && t.highlights ? `<p class="hint">${esc(t.highlights)}</p>` : ""}
+    ${edit ? `<div class="trip-edit-banner">
+      <p class="hint">Editing this trip. Forms stay here until you tap Done.</p>
       <div class="row">
-        <input class="grow" id="stopPlace" placeholder="Search a place">
-        <button class="btn sm ghost" id="searchStop" type="button">Search</button>
+        <button class="btn sm" id="editTripDetails" type="button">Edit trip details</button>
+        <button class="btn sm ghost" id="doneEditTrip" type="button">Done</button>
       </div>
-      <div id="stopResults"></div>
-      <div class="grid2"><input id="stopLat" placeholder="Latitude" inputmode="decimal"><input id="stopLng" placeholder="Longitude" inputmode="decimal"></div>
-      <select id="stopStatus">
-        <option value="visited">Visited</option>
-        <option value="favorite">Favorite</option>
-        <option value="planned">Want to Go</option>
-      </select>
-      <button class="btn sm" id="saveStop" type="button">Add stop pin</button>
-    </div>
-    <div class="section" data-drawer-pane="memories"><h3>Family memories</h3>
-      ${(t.memories || []).map((m) => `<div class="memory"><b>${esc(m.author?.display_name || "Family")}</b><p>${esc(m.body)}</p></div>`).join("") || `<p class="hint">No memories yet.</p>`}
-      <textarea id="memoryBody" placeholder="A favorite moment from ${esc(state.me.display_name)}"></textarea>
-      <button class="btn sm" id="saveMemory" type="button">Add my memory</button>
-    </div>
-    <div class="section"><h3>Itinerary</h3>
-      ${t.itinerary_doc_url ? `<p><a href="${esc(t.itinerary_doc_url)}" target="_blank" rel="noopener">Open itinerary doc</a></p>` : ""}
-      ${(t.days || []).map((d) => `<div class="memory"><b>Day ${d.day_number}${d.title ? " · " + esc(d.title) : ""}</b><p>${esc(d.notes || "")}</p></div>`).join("")}
-      <div class="grid2"><input id="dayNum" placeholder="Day #" inputmode="numeric"><input id="dayTitle" placeholder="Day title"></div>
-      <textarea id="dayNotes" placeholder="What happens this day"></textarea>
-      <button class="btn sm" id="saveDay" type="button">Save day</button>
-    </div>
-    <div class="section" data-drawer-pane="photos"><h3>Photos</h3>
-      <div class="photos">${(t.photos || []).map((p) => `<figure><img src="${p.url}" alt="${esc(p.caption || "Trip photo")}"><figcaption>${esc(p.caption || "")} · ${esc(p.author?.display_name || "")}</figcaption></figure>`).join("")}</div>
-      <input id="photoFile" type="file" accept="image/*">
-      <input id="photoCaption" placeholder="Caption">
-      <button class="btn sm" id="savePhoto" type="button">Upload photo</button>
-    </div>
-    <div class="section" data-drawer-pane="links"><h3>Albums & videos</h3>
-      ${(t.links || []).map((l) => `<p><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title || l.url)}</a></p>`).join("")}
-      <input id="linkUrl" placeholder="Google Photos, Drive, or YouTube link">
-      <input id="linkTitle" placeholder="Title">
-      <button class="btn sm" id="saveLink" type="button">Add link</button>
-    </div>
-    ${t.status !== "past" ? `<div class="section"><h3>Planning comments</h3>
-      ${(t.comments || []).map((c) => `<div class="comment"><b>${esc(c.author?.display_name || "")}</b><p>${esc(c.body)}</p></div>`).join("")}
-      <textarea id="commentBody" placeholder="A thought about this trip"></textarea>
-      <button class="btn sm" id="saveComment" type="button">Comment</button>
     </div>` : ""}
+    ${tripBrowseHtml(t, { edit })}
   `;
   $("drawer").classList.add("on");
   $("backdrop").classList.add("on");
-  setDrawerTab(tab);
   $("closeDrawer").onclick = closeDrawer;
-  $("viewPinsBtn").onclick = () => { closeDrawer(); expandTrip(t.id); };
-  $("drawerTabs").onclick = (e) => {
-    const btn = e.target.closest("[data-drawer-tab]");
-    if (btn) setDrawerTab(btn.dataset.drawerTab);
+  $("tripMenuBtn").onclick = (e) => {
+    e.stopPropagation();
+    setTripMenuOpen($("tripMenu").classList.contains("hidden"));
   };
-  $("editTrip").onclick = () => openEditor(t);
+  $("viewPinsBtn").onclick = () => { closeDrawer(); expandTrip(t.id); };
+  $("editTrip").onclick = () => openTrip(t.id, { edit: !edit });
+  if ($("editTripDetails")) $("editTripDetails").onclick = () => openEditor(t);
+  if ($("doneEditTrip")) $("doneEditTrip").onclick = () => openTrip(t.id, { edit: false });
   if ($("gradTrip")) $("gradTrip").onclick = async () => { await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "graduate", id: t.id }) }); await refresh(); openTrip(t.id); };
   if ($("voteTrip")) $("voteTrip").onclick = async () => { await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "vote", trip_id: t.id }) }); await refresh(); openTrip(t.id); };
   $("deleteTrip").onclick = async () => {
@@ -1377,24 +1552,25 @@ async function openTrip(id, opts = {}) {
     try { await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "delete", id: t.id }) }); closeDrawer(); refresh(); }
     catch (err) { alert(err.message); }
   };
-  $("saveMemory").onclick = async () => {
+  if ($("saveMemory")) $("saveMemory").onclick = async () => {
     await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "memory", trip_id: t.id, body: $("memoryBody").value }) });
-    openTrip(t.id, { section: "memories" }); refresh();
+    openTrip(t.id, { edit: true }); refresh();
   };
-  $("saveDay").onclick = async () => {
+  if ($("saveDay")) $("saveDay").onclick = async () => {
     await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "day", trip_id: t.id, day_number: $("dayNum").value, title: $("dayTitle").value, notes: $("dayNotes").value }) });
-    openTrip(t.id);
+    openTrip(t.id, { edit: true });
   };
-  $("saveLink").onclick = async () => {
+  if ($("saveLink")) $("saveLink").onclick = async () => {
     await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "link", trip_id: t.id, url: $("linkUrl").value, title: $("linkTitle").value }) });
-    openTrip(t.id, { section: "links" });
+    openTrip(t.id, { edit: true });
   };
   if ($("saveComment")) $("saveComment").onclick = async () => {
     await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "comment", trip_id: t.id, body: $("commentBody").value }) });
-    openTrip(t.id); refresh();
+    openTrip(t.id, { edit: true }); refresh();
   };
-  $("savePhoto").onclick = uploadPhoto;
+  if ($("savePhoto")) $("savePhoto").onclick = uploadPhoto;
   $("drawer").onclick = async (e) => {
+    if (!e.target.closest(".trip-menu-wrap")) setTripMenuOpen(false);
     const statusBtn = e.target.closest("[data-stop-status]");
     const editBtn = e.target.closest("[data-edit-stop]");
     const saveBtn = e.target.closest("[data-save-stop]");
@@ -1404,45 +1580,45 @@ async function openTrip(id, opts = {}) {
         await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "update-place", id: statusBtn.dataset.id, visit_status: statusBtn.dataset.stopStatus }) });
         await refresh();
         expandTrip(t.id);
-        openTrip(t.id, { section: "stops" });
+        openTrip(t.id, { edit: true });
       } else if (editBtn) {
         document.querySelector(`[data-stop-edit="${editBtn.dataset.editStop}"]`)?.classList.toggle("hidden");
       } else if (saveBtn) {
-        const id = saveBtn.dataset.saveStop;
+        const stopId = saveBtn.dataset.saveStop;
         await api("/api/adventures", { method: "POST", body: JSON.stringify({
-          action: "update-place", id,
-          name: document.querySelector(`[data-stop-name="${id}"]`).value,
-          note: document.querySelector(`[data-stop-note="${id}"]`).value,
-          lat: document.querySelector(`[data-stop-lat="${id}"]`).value,
-          lng: document.querySelector(`[data-stop-lng="${id}"]`).value,
+          action: "update-place", id: stopId,
+          name: document.querySelector(`[data-stop-name="${stopId}"]`).value,
+          note: document.querySelector(`[data-stop-note="${stopId}"]`).value,
+          lat: document.querySelector(`[data-stop-lat="${stopId}"]`).value,
+          lng: document.querySelector(`[data-stop-lng="${stopId}"]`).value,
         }) });
         await refresh();
         expandTrip(t.id);
-        openTrip(t.id, { section: "stops" });
+        openTrip(t.id, { edit: true });
       } else if (deleteBtn) {
         if (!confirm("Remove this stop pin?")) return;
         await api("/api/adventures", { method: "POST", body: JSON.stringify({ action: "delete-place", id: deleteBtn.dataset.deleteStop }) });
         await refresh();
         expandTrip(t.id);
-        openTrip(t.id, { section: "stops" });
+        openTrip(t.id, { edit: true });
       }
     } catch (err) { alert(err.message); }
   };
-  $("searchStop").onclick = async () => {
+  if ($("searchStop")) $("searchStop").onclick = async () => {
     $("stopResults").innerHTML = `<p class="hint">Searching…</p>`;
     try {
       const data = await api("/api/adventures?geocode=" + encodeURIComponent($("stopPlace").value || $("stopName").value));
       $("stopResults").innerHTML = (data.results || []).map((r) => `<button class="chip" type="button" data-stop-lat="${r.lat}" data-stop-lng="${r.lng}" data-stop-name="${esc(r.name)}">${esc(r.name)}</button>`).join("") || `<p class="hint">No places found.</p>`;
     } catch (err) { $("stopResults").innerHTML = `<p class="err">${esc(err.message)}</p>`; }
   };
-  $("stopResults").onclick = (e) => {
+  if ($("stopResults")) $("stopResults").onclick = (e) => {
     const btn = e.target.closest("[data-stop-lat]");
     if (!btn) return;
     $("stopLat").value = btn.dataset.stopLat;
     $("stopLng").value = btn.dataset.stopLng;
     if (!$("stopName").value) $("stopName").value = btn.dataset.stopName;
   };
-  $("saveStop").onclick = async () => {
+  if ($("saveStop")) $("saveStop").onclick = async () => {
     try {
       await api("/api/adventures", { method: "POST", body: JSON.stringify({
         action: "place", trip_id: t.id, name: $("stopName").value, note: $("stopNote").value,
@@ -1450,19 +1626,13 @@ async function openTrip(id, opts = {}) {
       }) });
       await refresh();
       expandTrip(t.id);
-      openTrip(t.id, { section: "stops" });
+      openTrip(t.id, { edit: true });
     } catch (err) { alert(err.message); }
   };
 }
 
-function setDrawerTab(tab) {
-  state.drawerTab = tab;
-  const tabs = $("drawerTabs");
-  if (tabs) [...tabs.children].forEach((b) => b.classList.toggle("on", b.dataset.drawerTab === tab));
-  document.querySelectorAll("#drawer [data-drawer-pane]").forEach((pane) => pane.classList.toggle("on", pane.dataset.drawerPane === tab));
-}
-
 function closeDrawer() {
+  state.drawerEdit = false;
   $("drawer").classList.remove("on");
   $("backdrop").classList.remove("on");
 }
@@ -1487,7 +1657,7 @@ async function uploadPhoto() {
   await api("/api/adventures-photo", { method: "POST", body: JSON.stringify({
     trip_id: state.trip.id, caption: $("photoCaption").value, content_type: compressed.type, data_base64: compressed.data,
   }) });
-  openTrip(state.trip.id, { section: "photos" }); refresh();
+  openTrip(state.trip.id, { edit: true }); refresh();
 }
 
 function compressImage(file) {
@@ -1584,7 +1754,7 @@ $("quickSaveBtn").onclick = async () => {
     }
     $("addFollow").classList.add("hidden");
     await refresh();
-    openTrip(state.addTripId, { section: state.addMode === "photo" ? "photos" : "memories" });
+    openTrip(state.addTripId);
   } catch (err) { alert(err.message); }
 };
 
@@ -1627,7 +1797,8 @@ $("editForm").onsubmit = async (e) => {
   try {
     await api("/api/adventures", { method: "POST", body: JSON.stringify(body) });
     $("editModal").classList.remove("on");
-    refresh();
+    await refresh();
+    if ($("drawer").classList.contains("on") && state.trip?.id) openTrip(state.trip.id, { edit: state.drawerEdit });
   } catch (err) { $("editErr").textContent = err.message; }
 };
 
