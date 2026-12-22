@@ -5,7 +5,7 @@
 import {
   attachPlaceMedia, canEditEntry, canSeeSoloTrips, cleanDate, cleanText, cleanTripType, cleanUrl, decoratePlace, defaultVisitStatus,
   inferLinkKind, isAdmin, json, LINK_KINDS, migrationMessage, placeMediaPatch, placePatch, publicMember, publicPlaceMedia, readBody,
-  soloWriteDenied, sortPlaces, tripCoverPhoto, tripPatch, tripPostcardAddressee, tripVisibleTo, tripYear,
+  soloWriteDenied, sortPlaces, sortTripsChronologically, tripCoverPhoto, tripPatch, tripPostcardAddressee, tripVisibleTo, tripYear,
   visibleTrips,
 } from "../lib/adventures.js";
 import { requireMember } from "../lib/adventures-auth.js";
@@ -55,7 +55,7 @@ async function getAdventures(req, res, member) {
   }
   const visible = visibleTrips(await store.listTrips(), member);
   const scoped = relatedForTripIds(related, visible.map((trip) => trip.id));
-  const trips = visible.map((trip) => decorateTrip(trip, scoped, byId, member, { brief: true }));
+  const trips = sortTripsChronologically(visible.map((trip) => decorateTrip(trip, scoped, byId, member, { brief: true })));
   return json(res, 200, {
     trips,
     members: members.map(publicMember),

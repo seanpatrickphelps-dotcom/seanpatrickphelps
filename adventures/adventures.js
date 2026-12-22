@@ -275,18 +275,66 @@ $("openExpandedTrip").onclick = () => {
   if (state.expandedTripId) openTrip(state.expandedTripId);
 };
 
+function tripIsoDate(value) {
+  const text = String(value || "").slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : "";
+}
+
+function tripChronologicalKey(trip) {
+  const date = tripIsoDate(trip?.start_date) || tripIsoDate(trip?.end_date);
+  if (date) return date;
+  const year = Number(trip?.target_year || trip?.year);
+  if (Number.isInteger(year)) return `${String(year).padStart(4, "0")}-00-00`;
+  return "";
+}
+
+function compareTripText(a, b) {
+  const left = String(a || "");
+  const right = String(b || "");
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
+function compareTripsChronologically(a, b) {
+  const keyA = tripChronologicalKey(a);
+  const keyB = tripChronologicalKey(b);
+  if (!keyA && !keyB) return compareTripTieBreak(a, b);
+  if (!keyA) return 1;
+  if (!keyB) return -1;
+  if (keyA !== keyB) return keyB.localeCompare(keyA);
+  return compareTripTieBreak(a, b);
+}
+
+function compareTripTieBreak(a, b) {
+  const endA = tripIsoDate(a?.end_date);
+  const endB = tripIsoDate(b?.end_date);
+  if (endA !== endB) {
+    if (!endA) return 1;
+    if (!endB) return -1;
+    return endB.localeCompare(endA);
+  }
+  const titleCmp = compareTripText(a?.title, b?.title);
+  if (titleCmp) return titleCmp;
+  return Number(a?.id || 0) - Number(b?.id || 0);
+}
+
+function sortTripsChronologically(trips) {
+  return [...(trips || [])].sort(compareTripsChronologically);
+}
+
 function filteredTrips() {
   const status = $("filterStatus").value;
   const year = isPhone() ? "" : $("filterYear").value;
   const member = isPhone() ? "" : $("filterMember").value;
-  return state.trips.filter((t) => {
+  return sortTripsChronologically(state.trips.filter((t) => {
     if (status && t.status !== status) return false;
     if (year && String(t.year || "") !== year) return false;
     if (state.crew && (t.trip_type || "all_family") !== state.crew) return false;
     if (state.value && !(t.values || []).includes(state.value)) return false;
     if (member && !(t.contributors || []).some((c) => String(c.id) === member) && String(t.created_by) !== member) return false;
     return true;
-  });
+  }));
 }
 
 function tripWhoOptions() {
@@ -323,13 +371,13 @@ function tripFilterButtonLabel(group) {
 
 function filteredTripCards() {
   const q = state.tripQuery;
-  return state.trips.filter((t) => {
+  return sortTripsChronologically(state.trips.filter((t) => {
     if (state.tripWhat && t.status !== state.tripWhat) return false;
     if (state.tripWho && (t.trip_type || "all_family") !== state.tripWho) return false;
     if (state.tripWhen && String(t.year || "") !== String(state.tripWhen)) return false;
     if (q && !`${t.title} ${t.place_name || ""} ${t.summary || ""}`.toLowerCase().includes(q)) return false;
     return true;
-  });
+  }));
 }
 
 function menuItem(group, value, label, selected) {
@@ -478,7 +526,7 @@ document.addEventListener("keydown", (e) => {
 
 async function refresh() {
   const data = await api("/api/adventures");
-  state.trips = data.trips || [];
+  state.trips = sortTripsChronologically(data.trips || []);
   state.members = data.members || state.members;
   state.parks = data.national_parks || state.parks;
   state.canSeeSolo = !!data.can_see_solo;
